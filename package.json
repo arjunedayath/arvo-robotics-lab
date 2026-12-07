@@ -1,0 +1,12 @@
+{
+  "name": "arvo-robotics-lab",
+  "version": "1.0.0",
+  "description": "ARVO - Mobile-Friendly Virtual Robotics, IoT & Electronics Simulation Lab",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "keywords": ["robotics", "arduino", "esp32", "simulation", "iot", "electronics", "arvo"],
+  "license": "MIT"
+}

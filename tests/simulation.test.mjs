@@ -1,0 +1,167 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { SimulationController } from '../src/engine/simulationController.js';
+import { SCENARIOS, CHALLENGES } from '../src/engine/scenarios.js';
+import { ldrResistanceOhms } from '../src/engine/circuitGraph.js';
+import { distanceToEchoMicros } from '../src/engine/physicsWorld.js';
+
+test('Scenario 1: Smart Climate & Proximity Station computes real sensor & actuator states', () => {
+  const sc = SCENARIOS.find((s) => s.id === 'climate_proximity');
+  const sim = new SimulationController();
+  sim.loadCircuit(sc);
+
+  const startRes = sim.start();
+  assert.equal(startRes.ok, true, startRes.error);
+  assert.equal(sim.circuit.shortCircuit, false);
+  assert.equal(sim.circuit.warnings.length, 0, `Unexpected warnings: ${JSON.stringify(sim.circuit.warnings)}`);
+
+  // Step 1 second so loop runs completely
+  sim.step(1000);
+
+  // LCD should show 28.5 C and 62 %
+  assert.match(sim.lcd.rows[0], /28\.5/);
+  assert.match(sim.lcd.rows[1], /62/);
+
+  // Distance is 15.2cm (< 20cm), so Alert LED should be ON and Servo target should be 90
+  assert.equal(sim.actuatorVisuals['led1'].brightness, 1);
+  assert.equal(sim.actuatorVisuals['led1'].overcurrent, false);
+  assert.equal(sim.actuatorVisuals['srv1'].target, 90);
+
+  // Move obstacle far away (60 cm) and keep temp 28.5 (< 32) -> LED OFF, Servo 0
+  sim.physics.obstacleDistCm = 60;
+  sim.step(1000);
+  assert.equal(sim.actuatorVisuals['led1'].brightness, 0);
+  assert.equal(sim.actuatorVisuals['srv1'].target, 0);
+
+  // Raise ambient temp > 32 C -> Alert triggers again even when obstacle is far!
+  sim.physics.ambientTempC = 35.4;
+  sim.step(1000);
+  assert.equal(sim.actuatorVisuals['led1'].brightness, 1);
+  assert.equal(sim.actuatorVisuals['srv1'].target, 90);
+  assert.match(sim.lcd.rows[0], /35\.4/);
+});
+
+test('Scenario 2: Autonomous Rover drives forward, raycasts obstacles, and turns without colliding', () => {
+  const sc = SCENARIOS.find((s) => s.id === 'autonomous_rover');
+  const sim = new SimulationController();
+  sim.loadCircuit(sc);
+  assert.equal(sim.start().ok, true);
+
+  const startX = sim.physics.rover.x;
+  // Step 4 seconds in 50ms chunks
+  for (let i = 0; i < 80; i++) {
+    sim.step(50);
+  }
+  assert.ok(sim.physics.rover.x > startX + 5 || sim.physics.rover.headingDeg !== 0, 'Rover should move');
+  assert.equal(sim.physics.rover.collisionCount, 0, 'Rover should avoid obstacles without colliding');
+});
+
+test('Scenario 3: Smart Night Streetlight voltage divider responds accurately to lux and IR motion', () => {
+  const sc = SCENARIOS.find((s) => s.id === 'smart_streetlight');
+  const sim = new SimulationController();
+  sim.loadCircuit(sc);
+  assert.equal(sim.start().ok, true);
+
+  // Night (15 lux), no motion -> dim streetlight (PWM 110), relay ON, buzzer OFF
+  sim.step(600);
+  assert.equal(sim.actuatorVisuals['rel1'].active, true);
+  assert.ok(sim.actuatorVisuals['led1'].brightness > 0.3 && sim.actuatorVisuals['led1'].brightness < 0.6);
+  assert.equal(sim.actuatorVisuals['buz1'].active, false);
+
+  // Night + IR obstacle -> full brightness (1.0) + buzzer active
+  sim.physics.irObstacle = true;
+  sim.step(600);
+  assert.equal(sim.actuatorVisuals['led1'].brightness, 1);
+  assert.equal(sim.actuatorVisuals['buz1'].active, true);
+
+  // Daylight (800 lux) -> streetlight OFF, relay OFF, buzzer OFF
+  sim.physics.ambientLux = 800;
+  sim.step(600);
+  assert.equal(sim.actuatorVisuals['rel1'].active, false);
+  assert.equal(sim.actuatorVisuals['led1'].brightness, 0);
+  assert.equal(sim.actuatorVisuals['buz1'].active, false);
+});
+
+test('Scenario 4: ESP32 Smart Greenhouse drives closed-loop pump & fan and updates OLED', () => {
+  const sc = SCENARIOS.find((s) => s.id === 'greenhouse_esp32');
+  const sim = new SimulationController();
+  sim.loadCircuit(sc);
+  assert.equal(sim.start().ok, true);
+
+  const initialMoisture = sim.physics.soilMoisturePct;
+  const initialTemp = sim.physics.ambientTempC;
+
+  for (let i = 0; i < 40; i++) sim.step(100);
+
+  assert.ok(sim.oled.lines.some((l) => l.includes('Temp:')), 'OLED should render Temp');
+  assert.ok(sim.physics.soilMoisturePct > initialMoisture, 'Pump should raise soil moisture');
+  assert.ok(sim.physics.ambientTempC < initialTemp, 'Cooling fan should lower ambient temp');
+});
+
+test('Scenario 5: Servo Gate responds to potentiometer & push button override', () => {
+  const sc = SCENARIOS.find((s) => s.id === 'servo_gate_control');
+  const sim = new SimulationController();
+  sim.loadCircuit(sc);
+  assert.equal(sim.start().ok, true);
+
+  sim.physics.potentiometerPct = 50;
+  sim.step(300);
+  assert.ok(Math.abs(sim.actuatorVisuals['srv1'].target - 90) <= 2);
+
+  // Press push button -> overrides servo to 180 deg
+  sim.componentStates['btn1'] = { pressed: true };
+  sim.step(300);
+  assert.equal(sim.actuatorVisuals['srv1'].target, 180);
+  assert.match(sim.lcd.rows[0], /OVERRIDE/);
+});
+
+test('Fault detection: Short circuit, missing ground, and LED overcurrent are detected accurately', () => {
+  const sc = structuredClone(SCENARIOS[0]);
+  const sim = new SimulationController();
+
+  // 1. LED overcurrent challenge
+  const ledChal = CHALLENGES.find((c) => c.id === 'chal_led_resistor');
+  const brokenLedSc = ledChal.mutate(structuredClone(sc));
+  sim.loadCircuit(brokenLedSc);
+  sim.start();
+  assert.equal(sim.circuit.ledTopologies.get('led1').overcurrent, true);
+  assert.equal(ledChal.verify(sim).passed, false);
+
+  // 2. Missing GND challenge -> DHT returns NaN
+  const gndChal = CHALLENGES.find((c) => c.id === 'chal_missing_gnd');
+  const brokenGndSc = gndChal.mutate(structuredClone(sc));
+  sim.loadCircuit(brokenGndSc);
+  sim.start();
+  sim.step(900);
+  assert.match(sim.lcd.rows[0], /nan/i);
+  assert.equal(gndChal.verify(sim).passed, false);
+
+  // 3. Direct 5V->GND short circuit halts start
+  const shortedSc = structuredClone(sc);
+  shortedSc.wires.push({ id: 'short', from: { compId: 'uno1', pinId: '5V' }, to: { compId: 'uno1', pinId: 'GND1' }, color: '#000' });
+  sim.loadCircuit(shortedSc);
+  const res = sim.start();
+  assert.equal(res.ok, false);
+  assert.equal(sim.circuit.shortCircuit, true);
+
+  // 4. Real Uno R3 top SDA/SCL/GND0 pins work identically to A4/A5/GND1
+  const topI2cSc = structuredClone(SCENARIOS[0]);
+  topI2cSc.wires = topI2cSc.wires.map((w) => {
+    if (w.to.compId === 'uno1' && w.to.pinId === 'A4') return { ...w, to: { compId: 'uno1', pinId: 'SDA' } };
+    if (w.to.compId === 'uno1' && w.to.pinId === 'A5') return { ...w, to: { compId: 'uno1', pinId: 'SCL' } };
+    if (w.to.compId === 'uno1' && w.to.pinId === 'GND1') return { ...w, to: { compId: 'uno1', pinId: 'GND0' } };
+    return w;
+  });
+  sim.loadCircuit(topI2cSc);
+  assert.equal(sim.start().ok, true);
+  sim.step(900);
+  assert.match(sim.lcd.rows[0], /28\.5/);
+});
+
+test('Physics helpers: LDR curve and temperature-compensated ultrasonic pulse width', () => {
+  assert.ok(ldrResistanceOhms(5) > ldrResistanceOhms(500));
+  const us20 = distanceToEchoMicros(20, 20, false);
+  // At 20C, speed = 343.42 m/s -> 2*20 / 0.034342 = 1165 us
+  assert.ok(us20 >= 1150 && us20 <= 1180, `Expected ~1165us, got ${us20}`);
+});

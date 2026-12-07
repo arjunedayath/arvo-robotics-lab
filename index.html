@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <title>ARVO — Virtual Robotics, IoT & Electronics Lab</title>
+  <link rel="stylesheet" href="./styles/arvo.css" />
+</head>
+<body>
+  <div id="arvo-app" class="arvo-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-mobile-drawer" class="icon-btn mobile-only" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand" id="brand-home">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 36 36">
+              <defs>
+                <linearGradient id="arvoHex" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#38bdf8"/>
+                  <stop offset="100%" stop-color="#2563eb"/>
+                </linearGradient>
+              </defs>
+              <polygon points="18,2 32,10 32,26 18,34 4,26 4,10" fill="url(#arvoHex)" stroke="#93c5fd" stroke-width="1.5"/>
+              <path d="M18 8 L26 24 H21.5 L19.8 20 H16.2 L14.5 24 H10 Z M17.1 17 H18.9 L18 14.3 Z" fill="#ffffff"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">ARVO</span>
+            <span class="brand-sub">Electronics • IoT • Robotics</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="topnav desktop-only" aria-label="Main navigation">
+        <button class="nav-pill active" data-page="simulator">▶ Simulator</button>
+        <button class="nav-pill" data-page="learn">📖 Learn</button>
+        <button class="nav-pill" data-page="projects">📁 Projects</button>
+        <button class="nav-pill" data-page="challenges">🏆 Challenges</button>
+        <button class="nav-pill" data-page="community">👥 Community</button>
+      </nav>
+
+      <div class="topbar-right">
+        <select id="scenario-select" class="scenario-select" title="Load Real-World Scenario"></select>
+        <button id="btn-diagnostics" class="icon-btn badge-btn" title="Circuit Diagnostics">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="diag-badge" class="badge-count hidden">0</span>
+        </button>
+        <div class="avatar-chip" title="ARVO Robotics Engineer">AR</div>
+      </div>
+    </header>
+
+    <!-- Mobile Segmented Switcher (Phone / Tablet) -->
+    <div id="mobile-subtabs" class="mobile-subtabs mobile-tablet-only">
+      <button class="seg-btn active" data-mtab="canvas">Canvas</button>
+      <button class="seg-btn" data-mtab="world">Real-World</button>
+      <button class="seg-btn" data-mtab="code">Code</button>
+      <button class="seg-btn" data-mtab="data">Live Data</button>
+      <button class="seg-btn" data-mtab="parts">Parts</button>
+    </div>
+
+    <!-- Main Page Container -->
+    <main class="main-area">
+      <!-- SIMULATOR PAGE -->
+      <section id="page-simulator" class="page active sim-layout">
+        <!-- Left Category Rail -->
+        <aside id="left-rail" class="left-rail">
+          <div class="rail-title">Components</div>
+          <div id="category-list" class="category-list"></div>
+        </aside>
+
+        <!-- Component Palette -->
+        <aside id="palette-panel" class="palette-panel">
+          <div class="palette-search-wrap">
+            <input id="part-search" type="search" placeholder="Search sensors, motors, MCU..." />
+          </div>
+          <div id="palette-grid" class="palette-grid"></div>
+        </aside>
+
+        <!-- Center Workspace -->
+        <div id="workspace-col" class="workspace-col">
+          <!-- Workspace Toolbar -->
+          <div class="workspace-toolbar">
+            <div class="tab-group">
+              <div class="circuit-tab">
+                <span id="circuit-title">Smart Climate &amp; Proximity Station</span>
+                <span class="unsaved-dot" title="Active Simulation">*</span>
+              </div>
+              <button id="btn-new-circuit" class="tool-btn" title="Blank Circuit">+</button>
+            </div>
+            <div class="tool-actions">
+              <button id="btn-undo" class="tool-btn" title="Undo">↩</button>
+              <button id="btn-redo" class="tool-btn" title="Redo">↪</button>
+              <button id="btn-wire-mode" class="tool-btn" title="Tap pins to connect wire">🔌 Wire</button>
+              <button id="btn-pan-mode" class="tool-btn" title="Drag to pan canvas">✋ Pan</button>
+              <button id="btn-delete-selected" class="tool-btn danger" title="Delete selected component or wire">🗑</button>
+              <button id="btn-toggle-code" class="tool-btn dark desktop-only">&lt;/&gt; Code</button>
+              <button id="btn-toggle-world" class="tool-btn accent desktop-only">🌍 Real-World</button>
+            </div>
+          </div>
+
+          <!-- Active Challenge Banner (if any) -->
+          <div id="challenge-banner" class="challenge-banner hidden">
+            <div class="challenge-banner-text">
+              <strong id="challenge-title"></strong>
+              <span id="challenge-goal"></span>
+            </div>
+            <div class="challenge-banner-actions">
+              <button id="btn-verify-challenge" class="btn-verify">Verify Fix</button>
+              <button id="btn-exit-challenge" class="btn-ghost-sm">Exit</button>
+            </div>
+          </div>
+
+          <!-- Canvas Viewport -->
+          <div class="canvas-wrapper">
+            <div id="circuit-canvas" class="circuit-canvas"></div>
+            <div id="wire-hint" class="wire-hint hidden">Tap destination pin to complete wire (Esc / tap Wire to cancel)</div>
+            <div id="rover-overlay" class="rover-overlay hidden"></div>
+          </div>
+
+          <!-- Simulation Transport Bar -->
+          <div class="sim-controls">
+            <div class="sim-transport">
+              <button id="btn-start-sim" class="btn-start">▶ Start Simulation</button>
+              <button id="btn-stop-sim" class="btn-stop" disabled>■ Stop</button>
+              <button id="btn-reset-sim" class="btn-reset">↻ Reset</button>
+              <span class="sim-clock">Time: <strong id="sim-time">00:00:00</strong></span>
+            </div>
+            <div class="zoom-controls">
+              <button id="btn-zoom-out" class="tool-btn" title="Zoom Out">－</button>
+              <button id="btn-zoom-in" class="tool-btn" title="Zoom In">＋</button>
+              <button id="btn-zoom-fit" class="tool-btn" title="Fit Canvas">⛶</button>
+            </div>
+          </div>
+
+          <!-- Bottom Telemetry Split: Serial Monitor + Live Data -->
+          <div id="bottom-telemetry" class="bottom-telemetry">
+            <div class="serial-card">
+              <div class="panel-header dark">
+                <span>💻 Serial Monitor</span>
+                <button id="btn-clear-serial" class="mini-btn">Clear</button>
+              </div>
+              <pre id="serial-output" class="serial-output"></pre>
+              <form id="serial-form" class="serial-input-row">
+                <input id="serial-cmd" type="text" placeholder="Type command (e.g. OPEN, CLOSE, AUTO)..." autocomplete="off" />
+                <button type="submit" class="btn-send">Send</button>
+              </form>
+            </div>
+
+            <div class="livedata-card">
+              <div class="panel-header light">
+                <span>📈 Live Data</span>
+                <span id="sim-status-pill" class="status-pill idle">● Idle</span>
+              </div>
+              <div class="livedata-body">
+                <div class="metric-tiles">
+                  <div class="metric-tile">
+                    <span class="m-label">🌡 Temp</span>
+                    <strong id="m-temp" class="m-val">28.5 °C</strong>
+                  </div>
+                  <div class="metric-tile">
+                    <span class="m-label">💧 Humidity</span>
+                    <strong id="m-hum" class="m-val">62 %</strong>
+                  </div>
+                  <div class="metric-tile">
+                    <span class="m-label">📡 Distance</span>
+                    <strong id="m-dist" class="m-val">15.2 cm</strong>
+                  </div>
+                  <div class="metric-tile">
+                    <span class="m-label">☀ Light</span>
+                    <strong id="m-lux" class="m-val">450 lx</strong>
+                  </div>
+                </div>
+                <div id="live-chart" class="live-chart"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Dock: Code Editor & Real-World Environment Simulator -->
+        <aside id="right-dock" class="right-dock">
+          <div class="dock-tabs">
+            <button class="dock-tab active" data-dtab="code">&lt;/&gt; Code (Arduino)</button>
+            <button class="dock-tab" data-dtab="world">🌍 Real-World</button>
+          </div>
+
+          <!-- Code Pane -->
+          <div id="dock-code" class="dock-pane active">
+            <div class="code-toolbar">
+              <span class="code-lang">C++ / Arduino Sketch</span>
+              <button id="btn-apply-code" class="btn-apply">Compile &amp; Run</button>
+            </div>
+            <div id="code-error" class="code-error hidden"></div>
+            <div class="code-editor-wrap">
+              <div id="code-lines" class="code-lines" aria-hidden="true"></div>
+              <textarea id="code-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+            </div>
+          </div>
+
+          <!-- Real-World Physical Environment Pane -->
+          <div id="dock-world" class="dock-pane">
+            <div class="world-scroll">
+              <div class="world-section-title">Real-World Physical Conditions</div>
+              <p class="world-help">Adjust real-world sensors &amp; environment live. The microcontroller code and actuators react in real time.</p>
+
+              <label class="world-control">
+                <div class="wc-row"><span>🌡 Ambient Temperature</span><strong id="val-temp">28.5 °C</strong></div>
+                <input id="ctrl-temp" type="range" min="-10" max="60" step="0.5" value="28.5" />
+              </label>
+
+              <label class="world-control">
+                <div class="wc-row"><span>💧 Relative Humidity</span><strong id="val-hum">62 %</strong></div>
+                <input id="ctrl-hum" type="range" min="10" max="98" step="1" value="62" />
+              </label>
+
+              <label class="world-control">
+                <div class="wc-row"><span>📡 Obstacle Distance (HC-SR04)</span><strong id="val-dist">15.2 cm</strong></div>
+                <input id="ctrl-dist" type="range" min="2" max="200" step="0.5" value="15.2" />
+              </label>
+
+              <label class="world-control">
+                <div class="wc-row"><span>☀ Ambient Light (LDR Lux)</span><strong id="val-lux">450 lx</strong></div>
+                <input id="ctrl-lux" type="range" min="1" max="1000" step="5" value="450" />
+              </label>
+
+              <label class="world-control">
+                <div class="wc-row"><span>🌱 Soil Moisture</span><strong id="val-soil">35 %</strong></div>
+                <input id="ctrl-soil" type="range" min="0" max="100" step="1" value="35" />
+              </label>
+
+              <label class="world-control">
+                <div class="wc-row"><span>🎛 Potentiometer Knob</span><strong id="val-pot">50 %</strong></div>
+                <input id="ctrl-pot" type="range" min="0" max="100" step="1" value="50" />
+              </label>
+
+              <div class="world-toggles">
+                <label class="toggle-row">
+                  <input id="ctrl-ir" type="checkbox" />
+                  <span>IR Obstacle / Motion Detected</span>
+                </label>
+                <label class="toggle-row">
+                  <input id="ctrl-closedloop" type="checkbox" checked />
+                  <span>Closed-Loop Physics (Fan/Pump/Rover)</span>
+                </label>
+                <label class="toggle-row">
+                  <input id="ctrl-noise" type="checkbox" />
+                  <span>Realistic Sensor Jitter (±0.2)</span>
+                </label>
+              </div>
+
+              <div class="world-section-title" style="margin-top:12px;">Electrical Diagnostics</div>
+              <div id="diag-list" class="diag-list"></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- LEARN PAGE -->
+      <section id="page-learn" class="page info-page">
+        <div class="page-header">
+          <h2>Interactive Electronics &amp; Robotics Academy</h2>
+          <p>Explore real physics formulas and load each live circuit directly into the ARVO simulator.</p>
+        </div>
+        <div id="learn-grid" class="cards-grid"></div>
+      </section>
+
+      <!-- PROJECTS PAGE -->
+      <section id="page-projects" class="page info-page">
+        <div class="page-header">
+          <h2>Real-World Robotics &amp; IoT Scenarios</h2>
+          <p>Pre-wired, physics-verified virtual hardware labs ready for desktop and mobile.</p>
+        </div>
+        <div id="projects-grid" class="cards-grid"></div>
+      </section>
+
+      <!-- CHALLENGES PAGE -->
+      <section id="page-challenges" class="page info-page">
+        <div class="page-header">
+          <h2>Engineering Debugging Challenges</h2>
+          <p>Diagnose real hardware faults (missing ground, overcurrent LED, autonomous navigation) and verify your fix live.</p>
+        </div>
+        <div id="challenges-grid" class="cards-grid"></div>
+      </section>
+
+      <!-- COMMUNITY PAGE -->
+      <section id="page-community" class="page info-page">
+        <div class="page-header">
+          <h2>ARVO Makers &amp; Saved Builds</h2>
+          <p>Save your current custom build locally or remix community robotics blueprints.</p>
+        </div>
+        <div class="community-actions">
+          <button id="btn-save-build" class="btn-start">💾 Save Current Circuit Locally</button>
+          <button id="btn-export-json" class="btn-reset">⬇ Export Circuit JSON</button>
+        </div>
+        <div id="community-grid" class="cards-grid"></div>
+      </section>
+    </main>
+
+    <!-- Desktop Feature Footer (Matches Reference Image) -->
+    <footer class="desktop-footer desktop-only">
+      <div class="foot-item"><strong>🎯 Build Circuits</strong><span>Drag &amp; Wire Components</span></div>
+      <div class="foot-item"><strong>💻 Write Code</strong><span>Arduino / ESP32 (C/C++)</span></div>
+      <div class="foot-item"><strong>⚡ Simulate</strong><span>Real Physics &amp; Logic</span></div>
+      <div class="foot-item"><strong>📘 Learn</strong><span>Step-by-Step Tutorials</span></div>
+      <div class="foot-item"><strong>🏆 Project Ideas</strong><span>Robotics &amp; IoT Scenarios</span></div>
+      <div class="foot-item"><strong>📱 Mobile Friendly</strong><span>Phone, Tablet &amp; PC</span></div>
+    </footer>
+
+    <!-- Mobile Fixed Bottom Navigation (Matches Phone Mockup) -->
+    <nav class="mobile-bottom-nav mobile-only" aria-label="Mobile navigation">
+      <button class="mb-btn active" data-page="simulator"><span>⚡</span><small>Simulator</small></button>
+      <button class="mb-btn" data-page="learn"><span>📖</span><small>Learn</small></button>
+      <button class="mb-btn" data-mtab-jump="parts"><span>🧩</span><small>Parts</small></button>
+      <button class="mb-btn" data-page="projects"><span>📁</span><small>Projects</small></button>
+      <button class="mb-btn" data-page="challenges"><span>🏆</span><small>Challenges</small></button>
+    </nav>
+
+    <!-- Diagnostics Modal -->
+    <div id="diag-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>Circuit &amp; Pin Diagnostics</h3>
+          <button id="btn-close-diag" class="icon-btn">✕</button>
+        </div>
+        <div id="diag-modal-body" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/ui/app.js"></script>
+</body>
+</html>
