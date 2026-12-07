@@ -303,10 +303,14 @@ export function renderCircuitCanvas(container, sim, uiState) {
           ? 'comp-caption top-caption'
           : 'comp-caption';
 
+      const interactiveInputTypes = new Set(['push_button', 'slide_switch', 'potentiometer', 'ir_sensor', 'ldr']);
+      const isInteractiveInput = running && interactiveInputTypes.has(comp.type);
+
       return `
         <div
-          class="canvas-comp ${isSelected ? 'selected' : ''} ${comp.mountedOnBreadboard ? 'bb-mounted' : ''}"
+          class="canvas-comp ${isSelected ? 'selected' : ''} ${comp.mountedOnBreadboard ? 'bb-mounted' : ''} ${isInteractiveInput ? 'sim-input-comp' : ''}"
           data-comp-id="${comp.id}"
+          data-comp-type="${comp.type}"
           style="left:${comp.x}px; top:${comp.y}px; width:${def.width}px; height:${def.height}px;"
         >
           ${svg}
@@ -366,17 +370,23 @@ export function renderCircuitCanvas(container, sim, uiState) {
       let interactiveTag = '';
       if (comp.type === 'push_button') {
         const pressed = Boolean(componentStates[comp.id]?.pressed);
-        interactiveTag = `<button type="button" class="comp-action-pill ${pressed ? 'active' : ''}" style="left:${comp.x + def.width / 2}px; top:${comp.y - 16}px;" data-toggle-btn="${comp.id}">${pressed ? 'Pressed' : 'Press'}</button>`;
+        interactiveTag = `<button type="button" class="comp-action-pill ${pressed ? 'active' : ''}" style="left:${comp.x + def.width / 2}px; top:${comp.y - 16}px;" data-toggle-btn="${comp.id}">${pressed ? 'ON (Tap)' : 'Hold / Tap'}</button>`;
       } else if (comp.type === 'slide_switch') {
         const pos = componentStates[comp.id]?.position === 'R' ? 'R' : 'L';
         interactiveTag = `<button type="button" class="comp-action-pill" style="left:${comp.x + def.width / 2}px; top:${comp.y - 16}px;" data-toggle-sw="${comp.id}">SW: ${pos}</button>`;
+      } else if (running && comp.type === 'ir_sensor') {
+        const obs = Boolean(physics?.irObstacle);
+        interactiveTag = `<button type="button" class="comp-action-pill ${obs ? 'active' : ''}" style="left:${comp.x + def.width / 2}px; top:${comp.y - 16}px;" data-toggle-ir="${comp.id}">${obs ? 'Obstacle' : 'Clear'}</button>`;
+      } else if (running && comp.type === 'ldr') {
+        const lux = Math.round(physics?.ambientLux ?? 450);
+        interactiveTag = `<button type="button" class="comp-action-pill" style="left:${comp.x + def.width / 2}px; top:${comp.y - 16}px;" data-cycle-ldr="${comp.id}">☀ ${lux} lx</button>`;
       }
       return pinsHtml + interactiveTag;
     })
     .join('');
 
   container.innerHTML = `
-    <div class="canvas-stage" style="transform: translate(${panX}px, ${panY}px) scale(${zoom}); transform-origin: 0 0;">
+    <div class="canvas-stage ${running ? 'sim-running' : ''}" style="transform: translate(${panX}px, ${panY}px) scale(${zoom}); transform-origin: 0 0;">
       <svg class="canvas-bg-layer" width="900" height="540" viewBox="0 0 900 540">
         ${breadboardHtml}
       </svg>

@@ -456,7 +456,33 @@ html, body {
   cursor: pointer;
 }
 
-.tool-btn:hover {
+.tool-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.palette-panel.editing-locked {
+  opacity: 0.6;
+}
+
+.palette-panel.editing-locked .part-card {
+  cursor: not-allowed;
+}
+
+.canvas-stage.sim-running .canvas-comp {
+  cursor: default;
+}
+
+.canvas-stage.sim-running .canvas-comp.sim-input-comp {
+  cursor: pointer;
+}
+
+.canvas-stage.sim-running .pin-dot,
+.canvas-stage.sim-running .wire-hit {
+  cursor: not-allowed;
+}
+
+.tool-btn:hover:not(:disabled) {
   background: var(--slate-100);
 }
 

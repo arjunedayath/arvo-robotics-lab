@@ -276,31 +276,34 @@ export function renderComponentSvg(comp, ctx = {}) {
     }
 
     case 'ir_sensor': {
-      const detected = running && ctx.physics?.irObstacle;
+      const detected = Boolean(ctx.physics?.irObstacle);
       return `
         <svg viewBox="0 0 90 56" width="90" height="56" class="comp-svg">
-          <rect x="14" y="6" width="70" height="44" rx="4" fill="#0f766e" stroke="#115e59" stroke-width="2"/>
+          <rect x="14" y="6" width="70" height="44" rx="4" fill="#0f766e" stroke="${detected && running ? '#22c55e' : '#115e59'}" stroke-width="2"/>
           <circle cx="10" cy="18" r="6" fill="#1e293b"/>
           <circle cx="10" cy="36" r="6" fill="#e2e8f0" stroke="#64748b"/>
           <rect x="26" y="18" width="14" height="14" rx="2" fill="#2563eb"/>
-          <circle cx="48" cy="15" r="3" fill="${detected ? '#22c55e' : '#14532d'}"/>
-          <text x="35" y="43" text-anchor="middle" fill="#ccfbf1" font-size="6.2" font-weight="700">IR</text>
+          <circle cx="48" cy="15" r="3.5" fill="${detected ? '#22c55e' : '#14532d'}"/>
+          <text x="35" y="43" text-anchor="middle" fill="#ccfbf1" font-size="6" font-weight="700">${detected ? 'IR:OBS' : 'IR:CLR'}</text>
           <text x="76" y="17" text-anchor="end" fill="#ffffff" font-size="5.5" font-weight="700" font-family="monospace">OUT</text>
           <text x="76" y="30" text-anchor="end" fill="#ffffff" font-size="5.5" font-weight="700" font-family="monospace">GND</text>
           <text x="76" y="43" text-anchor="end" fill="#ffffff" font-size="5.5" font-weight="700" font-family="monospace">VCC</text>
         </svg>`;
     }
 
-    case 'ldr':
+    case 'ldr': {
+      const lux = Math.round(ctx.physics?.ambientLux ?? 450);
       return `
         <svg viewBox="0 0 66 62" width="66" height="62" class="comp-svg">
           <ellipse cx="33" cy="22" rx="18" ry="14" fill="#d97706" stroke="#92400e" stroke-width="2"/>
           <path d="M21 18 Q27 12 33 18 T45 18 M21 25 Q27 19 33 25 T45 25" fill="none" stroke="#fef3c7" stroke-width="2"/>
           <line x1="22" y1="36" x2="22" y2="54" stroke="#94a3b8" stroke-width="2.5"/>
           <line x1="44" y1="36" x2="44" y2="54" stroke="#94a3b8" stroke-width="2.5"/>
+          <text x="33" y="47" text-anchor="middle" fill="#92400e" font-size="5.5" font-weight="800" font-family="monospace">${lux}lx</text>
           <text x="15" y="52" text-anchor="end" fill="#334155" font-size="6" font-weight="700" font-family="monospace">P1</text>
           <text x="51" y="52" text-anchor="start" fill="#334155" font-size="6" font-weight="700" font-family="monospace">P2</text>
         </svg>`;
+    }
 
     case 'soil_moisture':
       return `
@@ -467,9 +470,9 @@ export function renderComponentSvg(comp, ctx = {}) {
       const pressed = Boolean(compState.pressed);
       return `
         <svg viewBox="0 0 56 56" width="56" height="56" class="comp-svg">
-          <rect x="8" y="8" width="40" height="36" rx="5" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
-          <circle cx="28" cy="26" r="11" fill="${pressed ? '#2563eb' : '#1e293b'}" stroke="#0f172a" stroke-width="2"/>
-          <text x="28" y="28.5" text-anchor="middle" fill="#fff" font-size="6.5" font-weight="700">${pressed ? 'DOWN' : 'PUSH'}</text>
+          <rect x="8" y="8" width="40" height="36" rx="5" fill="#cbd5e1" stroke="${pressed ? '#2563eb' : '#475569'}" stroke-width="2"/>
+          <circle cx="28" cy="26" r="${pressed ? 10 : 12}" fill="${pressed ? '#2563eb' : '#1e293b'}" stroke="#0f172a" stroke-width="2"/>
+          <text x="28" y="28.5" text-anchor="middle" fill="#fff" font-size="6.2" font-weight="800">${pressed ? 'ON' : 'PUSH'}</text>
           <line x1="16" y1="44" x2="16" y2="50" stroke="#64748b" stroke-width="2.5"/>
           <line x1="40" y1="44" x2="40" y2="50" stroke="#64748b" stroke-width="2.5"/>
           <text x="11" y="51" text-anchor="end" fill="#334155" font-size="6" font-weight="700" font-family="monospace">1</text>

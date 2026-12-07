@@ -100,7 +100,47 @@ function pushUndoSnapshot() {
   uiState.redoStack = [];
 }
 
+let lockBannerTimer = null;
+let showingLockBanner = false;
+let activeButtonHold = null;
+let quickTapReleaseTimer = null;
+
+function showLockBanner(msg) {
+  clearTimeout(lockBannerTimer);
+  showingLockBanner = true;
+  el.wireHint.textContent = `🔒 ${msg}`;
+  el.wireHint.classList.remove('hidden');
+  lockBannerTimer = setTimeout(() => {
+    showingLockBanner = false;
+    if (!uiState.wireStartPin && !uiState.hoveredHole) {
+      el.wireHint.classList.add('hidden');
+    }
+  }, 2200);
+}
+
+function updateEditingLockUI() {
+  const locked = sim.running;
+  const editBtns = ['btn-new-circuit', 'btn-undo', 'btn-redo', 'btn-wire-mode', 'btn-delete-selected'];
+  for (const id of editBtns) {
+    const b = document.getElementById(id);
+    if (b) b.disabled = locked;
+  }
+  const palette = document.getElementById('palette-panel');
+  if (palette) palette.classList.toggle('editing-locked', locked);
+  if (locked) {
+    uiState.wireStartPin = null;
+    uiState.hoveredHole = null;
+    uiState.selectedCompId = null;
+    uiState.selectedWireId = null;
+    if (uiState.toolMode === 'wire') {
+      uiState.toolMode = 'select';
+      document.getElementById('btn-wire-mode')?.classList.remove('active');
+    }
+  }
+}
+
 function undo() {
+  if (sim.running) return showLockBanner('Stop simulation to undo circuit edits.');
   const prev = uiState.undoStack.pop();
   if (!prev) return;
   uiState.redoStack.push({
@@ -118,6 +158,7 @@ function undo() {
 }
 
 function redo() {
+  if (sim.running) return showLockBanner('Stop simulation to redo circuit edits.');
   const next = uiState.redoStack.pop();
   if (!next) return;
   uiState.undoStack.push({
@@ -199,6 +240,7 @@ function loadScenario(scenarioObj, challengeObj = null) {
 }
 
 function createBlankCircuit() {
+  if (sim.running) return showLockBanner('Stop simulation before creating a new circuit.');
   pushUndoSnapshot();
   uiState.activeChallenge = null;
   el.challengeBanner.classList.add('hidden');
@@ -312,15 +354,15 @@ function formatEndpointLabel(compId, pinId) {
 
 function renderCanvas() {
   renderCircuitCanvas(el.canvas, sim, uiState);
-  if (uiState.wireStartPin) {
+  if (uiState.wireStartPin && !sim.running) {
     const srcLabel = formatEndpointLabel(uiState.wireStartPin.compId, uiState.wireStartPin.pinId);
     el.wireHint.textContent = `Wiring from ${srcLabel} → Tap target pin or breadboard hole`;
     el.wireHint.classList.remove('hidden');
-  } else if (uiState.hoveredHole) {
+  } else if (uiState.hoveredHole && !sim.running) {
     const bus = getBreadboardBusInfo(uiState.hoveredHole.busId);
     el.wireHint.textContent = `Breadboard ${uiState.hoveredHole.label} • ${bus?.label || ''} (Tap to wire)`;
     el.wireHint.classList.remove('hidden');
-  } else {
+  } else if (!showingLockBanner) {
     el.wireHint.classList.add('hidden');
   }
 
@@ -381,6 +423,7 @@ function renderDiagnostics() {
 }
 
 function renderAll() {
+  updateEditingLockUI();
   renderCanvas();
   renderTelemetry();
 }
@@ -416,6 +459,7 @@ function setDockTab(tab) {
 }
 
 function addComponentToCanvas(type) {
+  if (sim.running) return showLockBanner('Stop simulation to add components.');
   const def = COMPONENT_DEFS[type];
   if (!def) return;
   pushUndoSnapshot();
@@ -451,6 +495,10 @@ function inferWireColor(compIdA, pinIdA, compIdB, pinIdB) {
 }
 
 function handlePinTap(compId, pinId) {
+  if (sim.running) {
+    showLockBanner('Circuit wiring is locked while running. Click Stop to edit wires.');
+    return;
+  }
   if (!uiState.wireStartPin) {
     uiState.wireStartPin = { compId, pinId };
     renderCanvas();
@@ -478,6 +526,7 @@ function handlePinTap(compId, pinId) {
 }
 
 function deleteSelected() {
+  if (sim.running) return showLockBanner('Stop simulation to delete wires or components.');
   if (uiState.selectedWireId) {
     pushUndoSnapshot();
     sim.wires = sim.wires.filter((w) => w.id !== uiState.selectedWireId);
@@ -598,6 +647,7 @@ function setupCanvasInteractions() {
     if (toggleBtn) {
       e.stopPropagation();
       const cid = toggleBtn.dataset.toggleBtn;
+      clearTimeout(quickTapReleaseTimer);
       const cur = Boolean(sim.componentStates[cid]?.pressed);
       sim.componentStates[cid] = { ...sim.componentStates[cid], pressed: !cur };
       sim.reanalyzeCircuit();
@@ -616,9 +666,33 @@ function setupCanvasInteractions() {
       return;
     }
 
+    const toggleIr = e.target.closest('[data-toggle-ir]');
+    if (toggleIr) {
+      e.stopPropagation();
+      sim.physics.irObstacle = !sim.physics.irObstacle;
+      el.ctrlIr.checked = sim.physics.irObstacle;
+      renderCanvas();
+      return;
+    }
+
+    const cycleLdr = e.target.closest('[data-cycle-ldr]');
+    if (cycleLdr) {
+      e.stopPropagation();
+      const cur = sim.physics.ambientLux;
+      sim.physics.ambientLux = cur < 50 ? 250 : cur < 500 ? 850 : 10;
+      el.ctrlLux.value = sim.physics.ambientLux;
+      updateWorldReadouts();
+      renderCanvas();
+      return;
+    }
+
     const pinBtn = e.target.closest('.pin-dot');
     if (pinBtn) {
       e.stopPropagation();
+      if (sim.running) {
+        showLockBanner('Circuit wiring is locked during simulation. Click Stop to edit.');
+        return;
+      }
       handlePinTap(pinBtn.dataset.compId, pinBtn.dataset.pinId);
       return;
     }
@@ -626,6 +700,10 @@ function setupCanvasInteractions() {
     const wireGrp = e.target.closest('.wire-group');
     if (wireGrp) {
       e.stopPropagation();
+      if (sim.running) {
+        showLockBanner('Wire editing is locked during simulation. Click Stop to edit.');
+        return;
+      }
       uiState.selectedWireId = wireGrp.dataset.wireId;
       uiState.selectedCompId = null;
       renderCanvas();
@@ -636,37 +714,97 @@ function setupCanvasInteractions() {
     if (compEl && uiState.toolMode !== 'pan') {
       e.stopPropagation();
       const cid = compEl.dataset.compId;
+      const comp = sim.components.find((c) => c.id === cid);
+      if (!comp) return;
+
+      // When simulation is RUNNING: lock layout/wiring editing, and make input components directly interactive!
+      if (sim.running) {
+        if (comp.type === 'push_button') {
+          clearTimeout(quickTapReleaseTimer);
+          sim.componentStates[cid] = { ...sim.componentStates[cid], pressed: true };
+          activeButtonHold = { compId: cid, startMs: Date.now() };
+          sim.reanalyzeCircuit();
+          renderCanvas();
+          return;
+        }
+        if (comp.type === 'slide_switch') {
+          const nextPos = sim.componentStates[cid]?.position === 'R' ? 'L' : 'R';
+          sim.componentStates[cid] = { ...sim.componentStates[cid], position: nextPos };
+          sim.reanalyzeCircuit();
+          renderCanvas();
+          return;
+        }
+        if (comp.type === 'potentiometer') {
+          dragState = {
+            kind: 'pot',
+            startX: e.clientX,
+            origPct: sim.physics.potentiometerPct,
+            moved: false,
+          };
+          return;
+        }
+        if (comp.type === 'ir_sensor') {
+          sim.physics.irObstacle = !sim.physics.irObstacle;
+          el.ctrlIr.checked = sim.physics.irObstacle;
+          renderCanvas();
+          return;
+        }
+        if (comp.type === 'ldr') {
+          const cur = sim.physics.ambientLux;
+          sim.physics.ambientLux = cur < 50 ? 250 : cur < 500 ? 850 : 10;
+          el.ctrlLux.value = sim.physics.ambientLux;
+          updateWorldReadouts();
+          renderCanvas();
+          return;
+        }
+        if (comp.type === 'arduino_uno') {
+          const world = screenToWorld(e.clientX, e.clientY);
+          const lx = world.x - comp.x;
+          const ly = world.y - comp.y;
+          if (lx >= 16 && lx <= 42 && ly >= 4 && ly <= 24) {
+            sim.stop();
+            sim.start();
+            renderAll();
+            return;
+          }
+        }
+        showLockBanner('Circuit editing locked while simulation is running. Click Stop to move/wire.');
+        return;
+      }
+
+      // Stopped: full drag & selection editing
       uiState.selectedCompId = cid;
       uiState.selectedWireId = null;
-      const comp = sim.components.find((c) => c.id === cid);
-      if (comp) {
-        dragState = {
-          kind: 'comp',
-          compId: cid,
-          startX: e.clientX,
-          startY: e.clientY,
-          origX: comp.x,
-          origY: comp.y,
-          pushedUndo: false,
-        };
-      }
+      dragState = {
+        kind: 'comp',
+        compId: cid,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: comp.x,
+        origY: comp.y,
+        pushedUndo: false,
+      };
       renderCanvas();
       return;
     }
 
-    // Check if user tapped an exposed breadboard hole (to wire to/from breadboard)
+    // Check if user tapped an exposed breadboard hole (only editable when simulation is stopped)
     if (uiState.toolMode !== 'pan') {
       const world = screenToWorld(e.clientX, e.clientY);
       const hole = findNearestBreadboardHole(world.x, world.y, 7.5);
       if (hole) {
         e.stopPropagation();
+        if (sim.running) {
+          showLockBanner('Breadboard wiring locked during simulation. Click Stop to edit.');
+          return;
+        }
         uiState.hoveredHole = hole;
         handlePinTap('breadboard', hole.id);
         return;
       }
     }
 
-    // Empty canvas drag -> Pan
+    // Empty canvas drag -> Pan (works both when stopped and running)
     uiState.selectedCompId = null;
     uiState.selectedWireId = null;
     dragState = {
@@ -681,7 +819,7 @@ function setupCanvasInteractions() {
 
   window.addEventListener('pointermove', (e) => {
     if (!dragState) {
-      if (e.target && el.canvas.contains(e.target) && !e.target.closest('.canvas-comp, .pin-dot')) {
+      if (!sim.running && e.target && el.canvas.contains(e.target) && !e.target.closest('.canvas-comp, .pin-dot')) {
         const world = screenToWorld(e.clientX, e.clientY);
         const hole = findNearestBreadboardHole(world.x, world.y, 7.5);
         if ((hole?.id || null) !== (uiState.hoveredHole?.id || null)) {
@@ -700,6 +838,13 @@ function setupCanvasInteractions() {
     if (dragState.kind === 'pan') {
       uiState.panX = dragState.origPanX + dx;
       uiState.panY = dragState.origPanY + dy;
+      renderCanvas();
+    } else if (dragState.kind === 'pot') {
+      if (Math.abs(dx) >= 4) dragState.moved = true;
+      const nextPct = Math.max(0, Math.min(100, Math.round(dragState.origPct + dx * 0.7)));
+      sim.physics.potentiometerPct = nextPct;
+      el.ctrlPot.value = nextPct;
+      updateWorldReadouts();
       renderCanvas();
     } else if (dragState.kind === 'comp') {
       const comp = sim.components.find((c) => c.id === dragState.compId);
@@ -736,6 +881,31 @@ function setupCanvasInteractions() {
   });
 
   window.addEventListener('pointerup', () => {
+    if (activeButtonHold) {
+      const { compId, startMs } = activeButtonHold;
+      activeButtonHold = null;
+      const elapsed = Date.now() - startMs;
+      if (elapsed < 260) {
+        // Guarantee a clean 350ms pulse so Arduino loop() reads quick taps reliably
+        quickTapReleaseTimer = setTimeout(() => {
+          sim.componentStates[compId] = { ...sim.componentStates[compId], pressed: false };
+          sim.reanalyzeCircuit();
+          renderCanvas();
+        }, Math.max(120, 350 - elapsed));
+      } else {
+        sim.componentStates[compId] = { ...sim.componentStates[compId], pressed: false };
+        sim.reanalyzeCircuit();
+        renderCanvas();
+      }
+    }
+    if (dragState?.kind === 'pot' && !dragState.moved) {
+      const cur = sim.physics.potentiometerPct;
+      const nextPct = cur >= 100 ? 0 : Math.min(100, Math.round((cur + 25) / 25) * 25);
+      sim.physics.potentiometerPct = nextPct;
+      el.ctrlPot.value = nextPct;
+      updateWorldReadouts();
+      renderCanvas();
+    }
     if (dragState?.kind === 'comp') {
       uiState.hoveredHole = null;
       sim.reanalyzeCircuit();
@@ -1040,7 +1210,7 @@ function loop(ts) {
   lastTs = ts;
   if (sim.running) {
     sim.step(dt);
-    if (!dragState && ts - lastRenderTs >= 90) {
+    if (!dragState && !activeButtonHold && ts - lastRenderTs >= 90) {
       lastRenderTs = ts;
       renderCanvas();
       renderTelemetrySmart();
