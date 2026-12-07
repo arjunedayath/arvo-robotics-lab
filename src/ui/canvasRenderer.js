@@ -3,12 +3,25 @@
  */
 
 import { COMPONENT_DEFS, getPinWorldPos } from '../components/catalog.js';
+import {
+  BREADBOARD,
+  BREADBOARD_PLUGGABLE_TYPES,
+  findNearestBreadboardHole,
+  getBreadboardBusInfo,
+  getBreadboardHole,
+} from '../components/breadboard.js';
 import { renderComponentSvg } from './svgArt.js';
 
 /**
  * Determine outward exit direction for a pin relative to its component bounding box.
  */
-function getPinExitDir(comp, pin) {
+function getPinExitDir(comp, pin, otherPos = null) {
+  if (!comp || comp.id === 'breadboard') {
+    if (otherPos && pin) {
+      return { dx: 0, dy: otherPos.y < BREADBOARD.y + pin.y ? -1 : 1 };
+    }
+    return { dx: 0, dy: -1 };
+  }
   const def = COMPONENT_DEFS[comp.type];
   if (!def) return { dx: 0, dy: -1 };
   const distTop = pin.y;
@@ -40,8 +53,8 @@ function segHitsRect(x1, y1, x2, y2, rx, ry, rw, rh) {
  */
 export function buildWirePath(p1, p2, idx = 0, c1 = null, c2 = null, components = []) {
   const lane = ((idx % 7) - 3) * 4;
-  const dir1 = c1 ? getPinExitDir(c1, p1.pin) : { dx: 0, dy: -1 };
-  const dir2 = c2 ? getPinExitDir(c2, p2.pin) : { dx: 0, dy: -1 };
+  const dir1 = getPinExitDir(c1, p1.pin, p2);
+  const dir2 = getPinExitDir(c2, p2.pin, p1);
 
   const stub = 14 + (idx % 4) * 3;
   const e1 = { x: p1.x + dir1.dx * stub, y: p1.y + dir1.dy * stub };
@@ -249,10 +262,24 @@ function renderRealBreadboardSvg() {
 
 export function renderCircuitCanvas(container, sim, uiState) {
   const { components, wires, componentStates, actuatorVisuals, lcd, oled, physics, running } = sim;
-  const { zoom, panX, panY, selectedCompId, selectedWireId, wireStartPin, toolMode } = uiState;
+  const { zoom, panX, panY, selectedCompId, selectedWireId, wireStartPin, hoveredHole, toolMode } = uiState;
 
-  // Layer 1: Realistic Breadboard backdrop
-  const breadboardHtml = renderRealBreadboardSvg();
+  // Determine active breadboard bus highlight (hovered hole or wire-start breadboard hole)
+  let bbHighlightHtml = '';
+  const activeHole = hoveredHole || (wireStartPin?.compId === 'breadboard' ? getBreadboardHole(wireStartPin.pinId) : null);
+  if (activeHole) {
+    const bus = getBreadboardBusInfo(activeHole.busId);
+    if (bus) {
+      bbHighlightHtml = `
+        <g class="bb-bus-highlight" pointer-events="none">
+          <rect x="${bus.x.toFixed(1)}" y="${bus.y.toFixed(1)}" width="${bus.w.toFixed(1)}" height="${bus.h.toFixed(1)}" rx="4" fill="${bus.color}" fill-opacity="0.18" stroke="${bus.color}" stroke-width="1.3" stroke-dasharray="3 2"/>
+          <circle cx="${activeHole.x.toFixed(1)}" cy="${activeHole.y.toFixed(1)}" r="4.8" fill="none" stroke="${bus.color}" stroke-width="1.8"/>
+        </g>`;
+    }
+  }
+
+  // Layer 1: Realistic Breadboard backdrop + active bus highlight
+  const breadboardHtml = renderRealBreadboardSvg() + bbHighlightHtml;
 
   // Layer 2: Components (PCBs & Modules)
   const compsHtml = components
@@ -278,7 +305,7 @@ export function renderCircuitCanvas(container, sim, uiState) {
 
       return `
         <div
-          class="canvas-comp ${isSelected ? 'selected' : ''}"
+          class="canvas-comp ${isSelected ? 'selected' : ''} ${comp.mountedOnBreadboard ? 'bb-mounted' : ''}"
           data-comp-id="${comp.id}"
           style="left:${comp.x}px; top:${comp.y}px; width:${def.width}px; height:${def.height}px;"
         >
@@ -288,11 +315,12 @@ export function renderCircuitCanvas(container, sim, uiState) {
     })
     .join('');
 
-  // Layer 3: Wires rendered ON TOP of components so every wire plugs visibly into its port socket
+  // Layer 3: Wires rendered ON TOP of components (supports both component pins and breadboard holes)
+  const bbProxy = { id: 'breadboard', type: 'breadboard' };
   const wiresSvg = wires
     .map((w, idx) => {
-      const c1 = components.find((c) => c.id === w.from.compId);
-      const c2 = components.find((c) => c.id === w.to.compId);
+      const c1 = w.from.compId === 'breadboard' ? bbProxy : components.find((c) => c.id === w.from.compId);
+      const c2 = w.to.compId === 'breadboard' ? bbProxy : components.find((c) => c.id === w.to.compId);
       if (!c1 || !c2) return '';
       const p1 = getPinWorldPos(c1, w.from.pinId);
       const p2 = getPinWorldPos(c2, w.to.pinId);
@@ -305,28 +333,30 @@ export function renderCircuitCanvas(container, sim, uiState) {
           <path class="wire-hit" d="${d}" fill="none" stroke="transparent" stroke-width="14" stroke-linecap="round"/>
           <path d="${d}" fill="none" stroke="rgba(15,23,42,0.22)" stroke-width="${isSelected ? 5.6 : 4.2}" stroke-linecap="round" stroke-linejoin="round"/>
           <path d="${d}" fill="none" stroke="${col}" stroke-width="${isSelected ? 3.8 : 2.6}" stroke-linecap="round" stroke-linejoin="round"/>
-          <!-- Dupont pin plug caps seated directly into header holes -->
+          <!-- Dupont pin plug caps seated directly into header or breadboard holes -->
           <circle cx="${p1.x}" cy="${p1.y}" r="3.4" fill="#0f172a" stroke="${col}" stroke-width="1.5"/>
           <circle cx="${p2.x}" cy="${p2.y}" r="3.4" fill="#0f172a" stroke="${col}" stroke-width="1.5"/>
         </g>`;
     })
     .join('');
 
-  // Layer 4: Touch-friendly Pin Targets & Interactive Action Pills (always on top for reliable mobile tapping)
+  // Layer 4: Touch-friendly Pin Targets & Breadboard-Mounted Socket Rings
   const pinsOverlayHtml = components
     .map((comp) => {
       const def = COMPONENT_DEFS[comp.type];
       if (!def) return '';
+      const canPlug = comp.mountedOnBreadboard && BREADBOARD_PLUGGABLE_TYPES.has(comp.type);
       const pinsHtml = def.pins
         .map((pin) => {
           const isWireOrigin = wireStartPin && wireStartPin.compId === comp.id && wireStartPin.pinId === pin.id;
+          const isPlugged = canPlug && Boolean(findNearestBreadboardHole(comp.x + pin.x, comp.y + pin.y, 4.5));
           return `
             <button
               type="button"
-              class="pin-dot ${isWireOrigin ? 'pin-active' : ''} ${toolMode === 'wire' ? 'pin-wire-mode' : ''}"
+              class="pin-dot ${isWireOrigin ? 'pin-active' : ''} ${isPlugged ? 'pin-plugged' : ''} ${toolMode === 'wire' ? 'pin-wire-mode' : ''}"
               data-comp-id="${comp.id}"
               data-pin-id="${pin.id}"
-              title="${def.name} • ${pin.label}"
+              title="${def.name} • ${pin.label}${isPlugged ? ' (Plugged into breadboard)' : ''}"
               aria-label="${def.name} pin ${pin.label}"
               style="left:${comp.x + pin.x}px; top:${comp.y + pin.y}px;"
             ></button>`;

@@ -11,6 +11,11 @@
  */
 
 import { COMPONENT_DEFS } from '../components/catalog.js';
+import {
+  BREADBOARD_PLUGGABLE_TYPES,
+  findNearestBreadboardHole,
+  getBreadboardHole,
+} from '../components/breadboard.js';
 
 class UnionFind {
   constructor() {
@@ -78,11 +83,38 @@ export function analyzeCircuit(components, wires, componentStates = {}, physics 
     }
   }
 
-  // Merge conductive wires
+  // Merge conductive wires (including breadboard tie-point holes -> internal buses)
+  const linkBreadboardHole = (holeId) => {
+    const hole = getBreadboardHole(holeId);
+    if (hole) {
+      uf.union(nodeKey('breadboard', holeId), nodeKey('breadboard', hole.busId));
+    }
+  };
+
   for (const w of wires) {
     if (!w?.from || !w?.to) continue;
-    if (!compMap.has(w.from.compId) || !compMap.has(w.to.compId)) continue;
+    const fromOk = w.from.compId === 'breadboard' ? Boolean(getBreadboardHole(w.from.pinId)) : compMap.has(w.from.compId);
+    const toOk = w.to.compId === 'breadboard' ? Boolean(getBreadboardHole(w.to.pinId)) : compMap.has(w.to.compId);
+    if (!fromOk || !toOk) continue;
+
+    if (w.from.compId === 'breadboard') linkBreadboardHole(w.from.pinId);
+    if (w.to.compId === 'breadboard') linkBreadboardHole(w.to.pinId);
+
     uf.union(nodeKey(w.from.compId, w.from.pinId), nodeKey(w.to.compId, w.to.pinId));
+  }
+
+  // Merge pins of components plugged directly into breadboard holes
+  for (const comp of components) {
+    if (!comp.mountedOnBreadboard || !BREADBOARD_PLUGGABLE_TYPES.has(comp.type)) continue;
+    const def = COMPONENT_DEFS[comp.type];
+    if (!def) continue;
+    for (const pin of def.pins) {
+      const hole = findNearestBreadboardHole(comp.x + pin.x, comp.y + pin.y, 4.5);
+      if (hole) {
+        linkBreadboardHole(hole.id);
+        uf.union(nodeKey(comp.id, pin.id), nodeKey('breadboard', hole.busId));
+      }
+    }
   }
 
   // Merge closed switches & buttons

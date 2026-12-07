@@ -514,15 +514,15 @@ export function renderComponentSvg(comp, ctx = {}) {
       const b2 = is220 ? '#ef4444' : '#0f172a';
       const b3 = is220 ? '#78350f' : '#f97316';
       return `
-        <svg viewBox="0 0 68 30" width="68" height="30" class="comp-svg">
-          <line x1="4" y1="15" x2="64" y2="15" stroke="#94a3b8" stroke-width="3"/>
-          <rect x="16" y="7" width="36" height="16" rx="6" fill="#fde68a" stroke="#b45309" stroke-width="1.5"/>
-          <rect x="21" y="7" width="4" height="16" fill="${b1}"/>
-          <rect x="28" y="7" width="4" height="16" fill="${b2}"/>
-          <rect x="35" y="7" width="4" height="16" fill="${b3}"/>
-          <rect x="44" y="7" width="3" height="16" fill="#eab308"/>
-          <text x="9" y="10" text-anchor="middle" fill="#475569" font-size="5.5" font-weight="700" font-family="monospace">1</text>
-          <text x="59" y="10" text-anchor="middle" fill="#475569" font-size="5.5" font-weight="700" font-family="monospace">2</text>
+        <svg viewBox="0 0 77 30" width="77" height="30" class="comp-svg">
+          <line x1="6" y1="15" x2="71" y2="15" stroke="#94a3b8" stroke-width="3"/>
+          <rect x="20" y="7" width="37" height="16" rx="6" fill="#fde68a" stroke="#b45309" stroke-width="1.5"/>
+          <rect x="25" y="7" width="4" height="16" fill="${b1}"/>
+          <rect x="32" y="7" width="4" height="16" fill="${b2}"/>
+          <rect x="39" y="7" width="4" height="16" fill="${b3}"/>
+          <rect x="48" y="7" width="3" height="16" fill="#eab308"/>
+          <text x="11" y="10" text-anchor="middle" fill="#475569" font-size="5.5" font-weight="700" font-family="monospace">1</text>
+          <text x="66" y="10" text-anchor="middle" fill="#475569" font-size="5.5" font-weight="700" font-family="monospace">2</text>
         </svg>`;
     }
 

@@ -4,6 +4,8 @@
  * plus electrical metadata used by the circuit netlist and physics simulation.
  */
 
+import { getBreadboardHole } from './breadboard.js';
+
 export const CATEGORIES = [
   { id: 'all', label: 'All Components', icon: 'grid' },
   { id: 'microcontrollers', label: 'Microcontrollers', icon: 'cpu' },
@@ -153,9 +155,9 @@ export const COMPONENT_DEFS = {
     width: 76,
     height: 86,
     pins: [
-      { id: 'VCC', label: 'VCC', x: 18, y: 78, role: 'vcc_3v5v' },
+      { id: 'VCC', label: 'VCC', x: 22, y: 78, role: 'vcc_3v5v' },
       { id: 'DATA', label: 'DAT', x: 38, y: 78, role: 'signal_io' },
-      { id: 'GND', label: 'GND', x: 58, y: 78, role: 'gnd' },
+      { id: 'GND', label: 'GND', x: 54, y: 78, role: 'gnd' },
     ],
   },
 
@@ -278,8 +280,8 @@ export const COMPONENT_DEFS = {
     width: 46,
     height: 64,
     pins: [
-      { id: 'A', label: 'A (+)', x: 16, y: 56, role: 'anode' },
-      { id: 'K', label: 'K (-)', x: 30, y: 56, role: 'cathode' },
+      { id: 'A', label: 'A (+)', x: 15, y: 56, role: 'anode' },
+      { id: 'K', label: 'K (-)', x: 31, y: 56, role: 'cathode' },
     ],
   },
 
@@ -381,12 +383,12 @@ export const COMPONENT_DEFS = {
     name: 'Resistor 220Ω',
     subtitle: 'Current Limiting (1/4W)',
     category: 'power',
-    width: 68,
+    width: 77,
     height: 30,
     resistanceOhms: 220,
     pins: [
       { id: 'P1', label: '1', x: 6, y: 15, role: 'passive' },
-      { id: 'P2', label: '2', x: 62, y: 15, role: 'passive' },
+      { id: 'P2', label: '2', x: 71, y: 15, role: 'passive' },
     ],
   },
 
@@ -395,12 +397,12 @@ export const COMPONENT_DEFS = {
     name: 'Resistor 10kΩ',
     subtitle: 'Pull-Up / Divider',
     category: 'power',
-    width: 68,
+    width: 77,
     height: 30,
     resistanceOhms: 10000,
     pins: [
       { id: 'P1', label: '1', x: 6, y: 15, role: 'passive' },
-      { id: 'P2', label: '2', x: 62, y: 15, role: 'passive' },
+      { id: 'P2', label: '2', x: 71, y: 15, role: 'passive' },
     ],
   },
 
@@ -454,6 +456,11 @@ export function getComponentDef(type) {
 }
 
 export function getPinWorldPos(comp, pinId) {
+  if (comp?.id === 'breadboard' || comp?.type === 'breadboard') {
+    const hole = getBreadboardHole(pinId);
+    if (!hole) return null;
+    return { x: hole.x, y: hole.y, pin: { id: hole.id, label: hole.label, x: hole.lx, y: hole.ly, role: 'breadboard' } };
+  }
   const def = COMPONENT_DEFS[comp.type];
   if (!def) return null;
   const pin = def.pins.find((p) => p.id === pinId);

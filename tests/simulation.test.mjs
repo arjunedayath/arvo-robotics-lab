@@ -5,6 +5,7 @@ import { SimulationController } from '../src/engine/simulationController.js';
 import { SCENARIOS, CHALLENGES } from '../src/engine/scenarios.js';
 import { ldrResistanceOhms } from '../src/engine/circuitGraph.js';
 import { distanceToEchoMicros } from '../src/engine/physicsWorld.js';
+import { getBreadboardHole } from '../src/components/breadboard.js';
 
 test('Scenario 1: Smart Climate & Proximity Station computes real sensor & actuator states', () => {
   const sc = SCENARIOS.find((s) => s.id === 'climate_proximity');
@@ -164,4 +165,63 @@ test('Physics helpers: LDR curve and temperature-compensated ultrasonic pulse wi
   const us20 = distanceToEchoMicros(20, 20, false);
   // At 20C, speed = 343.42 m/s -> 2*20 / 0.034342 = 1165 us
   assert.ok(us20 >= 1150 && us20 <= 1180, `Expected ~1165us, got ${us20}`);
+});
+
+test('Breadboard electrical connectivity: power rails, vertical columns, center trough isolation, and mounted LED/resistor', () => {
+  const sim = new SimulationController();
+  const hole20f = getBreadboardHole('B_20_f');
+  const hole24f = getBreadboardHole('B_24_f');
+  const ledX = hole24f.x - 15; // LED A at col 24, K at col 25
+  const ledY = hole24f.y - 56;
+  const resX = hole20f.x - 6; // Resistor P1 at col 20, P2 at col 24
+  const resY = hole20f.y - 15;
+
+  sim.loadCircuit({
+    components: [
+      { id: 'uno1', type: 'arduino_uno', x: 80, y: 150 },
+      { id: 'dht1', type: 'dht11', x: 200, y: 30 },
+      { id: 'res1', type: 'resistor_220', x: resX, y: resY, mountedOnBreadboard: true },
+      { id: 'led1', type: 'led_red', x: ledX, y: ledY, mountedOnBreadboard: true },
+    ],
+    wires: [
+      // Power breadboard top +/- rails from Uno
+      { id: 'w1', from: { compId: 'uno1', pinId: '5V' }, to: { compId: 'breadboard', pinId: 'TOP_POS_1' }, color: '#ef4444' },
+      { id: 'w2', from: { compId: 'uno1', pinId: 'GND0' }, to: { compId: 'breadboard', pinId: 'TOP_NEG_1' }, color: '#1e293b' },
+      // Connect DHT11 through different holes on the breadboard rails + column 10 (a..e)
+      { id: 'w3', from: { compId: 'breadboard', pinId: 'TOP_POS_14' }, to: { compId: 'dht1', pinId: 'VCC' }, color: '#ef4444' },
+      { id: 'w4', from: { compId: 'breadboard', pinId: 'TOP_NEG_18' }, to: { compId: 'dht1', pinId: 'GND' }, color: '#1e293b' },
+      { id: 'w5', from: { compId: 'uno1', pinId: 'D2' }, to: { compId: 'breadboard', pinId: 'T_10_a' }, color: '#22c55e' },
+      { id: 'w6', from: { compId: 'breadboard', pinId: 'T_10_e' }, to: { compId: 'dht1', pinId: 'DATA' }, color: '#22c55e' },
+      // Connect D6 to col 20 (B_20_j) -> Resistor (20f..24f) -> LED (24f..25f) -> GND via col 25 (B_25_j -> BOT_NEG_1) -> Uno GND
+      { id: 'w7', from: { compId: 'uno1', pinId: 'D6' }, to: { compId: 'breadboard', pinId: 'B_20_j' }, color: '#f59e0b' },
+      { id: 'w8', from: { compId: 'breadboard', pinId: 'B_25_j' }, to: { compId: 'breadboard', pinId: 'BOT_NEG_2' }, color: '#1e293b' },
+      { id: 'w9', from: { compId: 'breadboard', pinId: 'BOT_NEG_24' }, to: { compId: 'uno1', pinId: 'GND1' }, color: '#1e293b' },
+    ],
+    code: `#include <DHT.h>
+DHT dht(2, DHT11);
+void setup() {
+  Serial.begin(9600);
+  dht.begin();
+  pinMode(6, OUTPUT);
+  digitalWrite(6, HIGH);
+}
+void loop() {
+  Serial.print("T=");
+  Serial.println(dht.readTemperature(), 1);
+  delay(500);
+}`,
+  });
+
+  assert.equal(sim.start().ok, true);
+  sim.step(600);
+  // DHT11 should read 28.5 through breadboard rails and column 10
+  assert.ok(sim.serialLines.some((l) => l.includes('T=28.5')), `Expected T=28.5 in ${JSON.stringify(sim.serialLines)}`);
+  // Mounted LED through mounted Resistor should be ON with NO overcurrent warning
+  assert.equal(sim.actuatorVisuals['led1'].brightness, 1);
+  assert.equal(sim.actuatorVisuals['led1'].overcurrent, false);
+  // Center trough isolation check: T_10_a must NOT equal B_10_f
+  assert.notEqual(
+    sim.circuit.getNetRoot('breadboard', 'T_10_a'),
+    sim.circuit.getNetRoot('breadboard', 'B_10_f')
+  );
 });

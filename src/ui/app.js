@@ -3,6 +3,12 @@
  */
 
 import { CATEGORIES, COMPONENT_DEFS } from '../components/catalog.js';
+import {
+  BREADBOARD_PLUGGABLE_TYPES,
+  findNearestBreadboardHole,
+  getBreadboardBusInfo,
+  getBreadboardHole,
+} from '../components/breadboard.js';
 import { SimulationController } from '../engine/simulationController.js';
 import { CHALLENGES, LEARN_LESSONS, SCENARIOS } from '../engine/scenarios.js';
 import { renderCircuitCanvas, renderLiveChartSvg, renderRoverArenaSvg } from './canvasRenderer.js';
@@ -25,6 +31,7 @@ const uiState = {
   selectedCompId: null,
   selectedWireId: null,
   wireStartPin: null,
+  hoveredHole: null,
   activeScenarioId: SCENARIOS[0].id,
   activeChallenge: null,
   undoStack: [],
@@ -292,13 +299,26 @@ function renderPalette() {
     .join('');
 }
 
+function formatEndpointLabel(compId, pinId) {
+  if (compId === 'breadboard') {
+    const hole = getBreadboardHole(pinId);
+    return hole ? `Breadboard • ${hole.label}` : `Breadboard • ${pinId}`;
+  }
+  const sc = sim.components.find((c) => c.id === compId);
+  const def = sc ? COMPONENT_DEFS[sc.type] : null;
+  const pinLbl = def?.pins.find((p) => p.id === pinId)?.label || pinId;
+  return `${def?.name || sc?.id || compId} • ${pinLbl}`;
+}
+
 function renderCanvas() {
   renderCircuitCanvas(el.canvas, sim, uiState);
   if (uiState.wireStartPin) {
-    const sc = sim.components.find((c) => c.id === uiState.wireStartPin.compId);
-    const def = sc ? COMPONENT_DEFS[sc.type] : null;
-    const pinLbl = def?.pins.find((p) => p.id === uiState.wireStartPin.pinId)?.label || uiState.wireStartPin.pinId;
-    el.wireHint.textContent = `Wiring from ${def?.name || sc?.id} • ${pinLbl} → Tap target pin`;
+    const srcLabel = formatEndpointLabel(uiState.wireStartPin.compId, uiState.wireStartPin.pinId);
+    el.wireHint.textContent = `Wiring from ${srcLabel} → Tap target pin or breadboard hole`;
+    el.wireHint.classList.remove('hidden');
+  } else if (uiState.hoveredHole) {
+    const bus = getBreadboardBusInfo(uiState.hoveredHole.busId);
+    el.wireHint.textContent = `Breadboard ${uiState.hoveredHole.label} • ${bus?.label || ''} (Tap to wire)`;
     el.wireHint.classList.remove('hidden');
   } else {
     el.wireHint.classList.add('hidden');
@@ -413,13 +433,21 @@ function addComponentToCanvas(type) {
   renderAll();
 }
 
-function inferWireColor(compId, pinId) {
-  const comp = sim.components.find((c) => c.id === compId);
-  const role = COMPONENT_DEFS[comp?.type]?.pins.find((p) => p.id === pinId)?.role || '';
-  if (role.includes('gnd') || role === 'cathode') return '#1e293b';
-  if (role.includes('vcc') || role.includes('power') || role === 'vin') return '#ef4444';
-  if (role.includes('i2c')) return '#3b82f6';
-  return '#22c55e';
+function inferWireColor(compIdA, pinIdA, compIdB, pinIdB) {
+  const checkOne = (cid, pid) => {
+    if (cid === 'breadboard') {
+      if (pid.startsWith('TOP_POS') || pid.startsWith('BOT_POS')) return '#ef4444';
+      if (pid.startsWith('TOP_NEG') || pid.startsWith('BOT_NEG')) return '#1e293b';
+      return null;
+    }
+    const comp = sim.components.find((c) => c.id === cid);
+    const role = COMPONENT_DEFS[comp?.type]?.pins.find((p) => p.id === pid)?.role || '';
+    if (role.includes('gnd') || role === 'cathode') return '#1e293b';
+    if (role.includes('vcc') || role.includes('power') || role === 'vin') return '#ef4444';
+    if (role.includes('i2c')) return '#3b82f6';
+    return null;
+  };
+  return checkOne(compIdA, pinIdA) || checkOne(compIdB, pinIdB) || '#22c55e';
 }
 
 function handlePinTap(compId, pinId) {
@@ -436,7 +464,7 @@ function handlePinTap(compId, pinId) {
   }
 
   pushUndoSnapshot();
-  const color = inferWireColor(start.compId, start.pinId);
+  const color = inferWireColor(start.compId, start.pinId, compId, pinId);
   sim.wires.push({
     id: `w_${Date.now().toString(36)}`,
     from: { compId: start.compId, pinId: start.pinId },
@@ -444,6 +472,7 @@ function handlePinTap(compId, pinId) {
     color,
   });
   uiState.wireStartPin = null;
+  uiState.hoveredHole = null;
   sim.reanalyzeCircuit();
   renderAll();
 }
@@ -552,8 +581,16 @@ function renderCommunityPage() {
   document.getElementById('community-grid').innerHTML = cards.join('');
 }
 
-// Canvas Pointer Dragging & Panning
+// Canvas Pointer Dragging, Panning & Real Breadboard Hole Interaction
 let dragState = null;
+
+function screenToWorld(clientX, clientY) {
+  const rect = el.canvas.getBoundingClientRect();
+  return {
+    x: (clientX - rect.left - uiState.panX) / uiState.zoom,
+    y: (clientY - rect.top - uiState.panY) / uiState.zoom,
+  };
+}
 
 function setupCanvasInteractions() {
   el.canvas.addEventListener('pointerdown', (e) => {
@@ -617,6 +654,18 @@ function setupCanvasInteractions() {
       return;
     }
 
+    // Check if user tapped an exposed breadboard hole (to wire to/from breadboard)
+    if (uiState.toolMode !== 'pan') {
+      const world = screenToWorld(e.clientX, e.clientY);
+      const hole = findNearestBreadboardHole(world.x, world.y, 7.5);
+      if (hole) {
+        e.stopPropagation();
+        uiState.hoveredHole = hole;
+        handlePinTap('breadboard', hole.id);
+        return;
+      }
+    }
+
     // Empty canvas drag -> Pan
     uiState.selectedCompId = null;
     uiState.selectedWireId = null;
@@ -631,7 +680,21 @@ function setupCanvasInteractions() {
   });
 
   window.addEventListener('pointermove', (e) => {
-    if (!dragState) return;
+    if (!dragState) {
+      if (e.target && el.canvas.contains(e.target) && !e.target.closest('.canvas-comp, .pin-dot')) {
+        const world = screenToWorld(e.clientX, e.clientY);
+        const hole = findNearestBreadboardHole(world.x, world.y, 7.5);
+        if ((hole?.id || null) !== (uiState.hoveredHole?.id || null)) {
+          uiState.hoveredHole = hole;
+          renderCanvas();
+        }
+      } else if (uiState.hoveredHole) {
+        uiState.hoveredHole = null;
+        renderCanvas();
+      }
+      return;
+    }
+
     const dx = e.clientX - dragState.startX;
     const dy = e.clientY - dragState.startY;
     if (dragState.kind === 'pan') {
@@ -645,13 +708,39 @@ function setupCanvasInteractions() {
         pushUndoSnapshot();
         dragState.pushedUndo = true;
       }
-      comp.x = Math.round((dragState.origX + dx / uiState.zoom) / 4) * 4;
-      comp.y = Math.round((dragState.origY + dy / uiState.zoom) / 4) * 4;
+      let nextX = Math.round((dragState.origX + dx / uiState.zoom) / 4) * 4;
+      let nextY = Math.round((dragState.origY + dy / uiState.zoom) / 4) * 4;
+
+      // Snap pluggable component leads cleanly onto breadboard sockets
+      if (BREADBOARD_PLUGGABLE_TYPES.has(comp.type)) {
+        const def = COMPONENT_DEFS[comp.type];
+        const pin0 = def?.pins[0];
+        if (pin0) {
+          const snapHole = findNearestBreadboardHole(nextX + pin0.x, nextY + pin0.y, 8);
+          if (snapHole) {
+            nextX = Math.round((snapHole.x - pin0.x) * 10) / 10;
+            nextY = Math.round((snapHole.y - pin0.y) * 10) / 10;
+            comp.mountedOnBreadboard = true;
+            uiState.hoveredHole = snapHole;
+          } else {
+            comp.mountedOnBreadboard = false;
+            uiState.hoveredHole = null;
+          }
+        }
+      }
+
+      comp.x = nextX;
+      comp.y = nextY;
       renderCanvas();
     }
   });
 
   window.addEventListener('pointerup', () => {
+    if (dragState?.kind === 'comp') {
+      uiState.hoveredHole = null;
+      sim.reanalyzeCircuit();
+      renderAll();
+    }
     dragState = null;
   });
 }
