@@ -284,3 +284,26 @@ void loop() {
   sim.step(120);
   assert.equal(sim.actuatorVisuals['buz1'].active, false);
 });
+
+test('All 5 LED variants (Red, Green, Blue, Yellow, White) validate resistors and light up accurately', () => {
+  const ledTypes = ['led_red', 'led_green', 'led_blue', 'led_yellow', 'led_white'];
+  for (const type of ledTypes) {
+    const sim = new SimulationController();
+    sim.loadCircuit({
+      components: [
+        { id: 'uno1', type: 'arduino_uno', x: 100, y: 100 },
+        { id: 'res1', type: 'resistor_220', x: 380, y: 100 },
+        { id: 'led1', type, x: 460, y: 100 },
+      ],
+      wires: [
+        { id: 'w1', from: { compId: 'uno1', pinId: 'D6' }, to: { compId: 'res1', pinId: 'P1' }, color: '#f59e0b' },
+        { id: 'w2', from: { compId: 'res1', pinId: 'P2' }, to: { compId: 'led1', pinId: 'A' }, color: '#f59e0b' },
+        { id: 'w3', from: { compId: 'led1', pinId: 'K' }, to: { compId: 'uno1', pinId: 'GND1' }, color: '#1e293b' },
+      ],
+      code: `void setup() { pinMode(6, OUTPUT); digitalWrite(6, HIGH); } void loop() { delay(200); }`,
+    });
+    assert.equal(sim.start().ok, true);
+    assert.equal(sim.actuatorVisuals['led1'].brightness, 1, `${type} should light at full brightness`);
+    assert.equal(sim.actuatorVisuals['led1'].overcurrent, false, `${type} with 220R should have no overcurrent`);
+  }
+});

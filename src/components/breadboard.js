@@ -176,6 +176,10 @@ export function findNearestBreadboardHole(worldX, worldY, maxDist = 7.5) {
 
 export const BREADBOARD_PLUGGABLE_TYPES = new Set([
   'led_red',
+  'led_green',
+  'led_blue',
+  'led_yellow',
+  'led_white',
   'rgb_led',
   'resistor_220',
   'resistor_10k',

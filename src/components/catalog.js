@@ -274,9 +274,101 @@ export const COMPONENT_DEFS = {
 
   led_red: {
     type: 'led_red',
-    name: 'LED',
+    name: 'Red LED',
+    shortName: 'Red',
     subtitle: 'Red 5mm • Vf = 2.0V',
     category: 'outputs',
+    paletteGroup: 'led_picker',
+    ledColor: '#ef4444',
+    ledDark: '#991b1b',
+    ledBase: '#dc2626',
+    ledStroke: '#7f1d1d',
+    glowRgb: '239,68,68',
+    vf: 2.0,
+    width: 46,
+    height: 64,
+    pins: [
+      { id: 'A', label: 'A (+)', x: 15, y: 56, role: 'anode' },
+      { id: 'K', label: 'K (-)', x: 31, y: 56, role: 'cathode' },
+    ],
+  },
+
+  led_green: {
+    type: 'led_green',
+    name: 'Green LED',
+    shortName: 'Green',
+    subtitle: 'Green 5mm • Vf = 2.2V',
+    category: 'outputs',
+    paletteGroup: 'led_variant',
+    ledColor: '#22c55e',
+    ledDark: '#166534',
+    ledBase: '#16a34a',
+    ledStroke: '#14532d',
+    glowRgb: '34,197,94',
+    vf: 2.2,
+    width: 46,
+    height: 64,
+    pins: [
+      { id: 'A', label: 'A (+)', x: 15, y: 56, role: 'anode' },
+      { id: 'K', label: 'K (-)', x: 31, y: 56, role: 'cathode' },
+    ],
+  },
+
+  led_blue: {
+    type: 'led_blue',
+    name: 'Blue LED',
+    shortName: 'Blue',
+    subtitle: 'Blue 5mm • Vf = 3.2V',
+    category: 'outputs',
+    paletteGroup: 'led_variant',
+    ledColor: '#3b82f6',
+    ledDark: '#1e40af',
+    ledBase: '#2563eb',
+    ledStroke: '#1e3a8a',
+    glowRgb: '59,130,246',
+    vf: 3.2,
+    width: 46,
+    height: 64,
+    pins: [
+      { id: 'A', label: 'A (+)', x: 15, y: 56, role: 'anode' },
+      { id: 'K', label: 'K (-)', x: 31, y: 56, role: 'cathode' },
+    ],
+  },
+
+  led_yellow: {
+    type: 'led_yellow',
+    name: 'Yellow LED',
+    shortName: 'Yellow',
+    subtitle: 'Yellow 5mm • Vf = 2.1V',
+    category: 'outputs',
+    paletteGroup: 'led_variant',
+    ledColor: '#facc15',
+    ledDark: '#a16207',
+    ledBase: '#eab308',
+    ledStroke: '#854d0e',
+    glowRgb: '250,204,21',
+    vf: 2.1,
+    width: 46,
+    height: 64,
+    pins: [
+      { id: 'A', label: 'A (+)', x: 15, y: 56, role: 'anode' },
+      { id: 'K', label: 'K (-)', x: 31, y: 56, role: 'cathode' },
+    ],
+  },
+
+  led_white: {
+    type: 'led_white',
+    name: 'White LED',
+    shortName: 'White',
+    subtitle: 'White 5mm • Vf = 3.2V',
+    category: 'outputs',
+    paletteGroup: 'led_variant',
+    ledColor: '#ffffff',
+    ledDark: '#cbd5e1',
+    ledBase: '#94a3b8',
+    ledStroke: '#64748b',
+    glowRgb: '248,250,252',
+    vf: 3.2,
     width: 46,
     height: 64,
     pins: [
@@ -450,6 +542,9 @@ export const COMPONENT_DEFS = {
     ],
   },
 };
+
+export const LED_TYPES = new Set(['led_red', 'led_green', 'led_blue', 'led_yellow', 'led_white']);
+export const LED_VARIANTS = ['led_red', 'led_green', 'led_blue', 'led_yellow', 'led_white'].map((t) => COMPONENT_DEFS[t]);
 
 export function getComponentDef(type) {
   return COMPONENT_DEFS[type] || null;

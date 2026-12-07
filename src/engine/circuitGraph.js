@@ -10,7 +10,7 @@
  * - I2C bus (SDA/SCL) & MCU pin mapping
  */
 
-import { COMPONENT_DEFS } from '../components/catalog.js';
+import { COMPONENT_DEFS, LED_TYPES } from '../components/catalog.js';
 import {
   BREADBOARD_PLUGGABLE_TYPES,
   findNearestBreadboardHole,
@@ -295,7 +295,7 @@ export function analyzeCircuit(components, wires, componentStates = {}, physics 
 
     // Power check for active modules
     const hasPowerPins = def.pins.some((p) => p.role.startsWith('vcc') || p.role === 'gnd');
-    if (hasPowerPins && !['led_red', 'rgb_led', 'buzzer'].includes(comp.type)) {
+    if (hasPowerPins && !LED_TYPES.has(comp.type) && !['rgb_led', 'buzzer'].includes(comp.type)) {
       const ok = isCompPowered(comp);
       let reason = 'OK';
       if (!ok) {
@@ -316,8 +316,8 @@ export function analyzeCircuit(components, wires, componentStates = {}, physics 
       powerStatus.set(comp.id, { powered: ok, reason });
     }
 
-    // LED topology check
-    if (comp.type === 'led_red') {
+    // LED topology check (all 5 LED color variants)
+    if (LED_TYPES.has(comp.type)) {
       const aNet = uf.find(nodeKey(comp.id, 'A'));
       const kNet = uf.find(nodeKey(comp.id, 'K'));
       const src = findSignalSource(aNet);

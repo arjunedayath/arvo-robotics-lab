@@ -395,6 +395,79 @@ html, body {
   line-height: 1.15;
 }
 
+.part-card.picker-open {
+  border-color: var(--blue-600);
+  background: #eff6ff;
+}
+
+.led-dots-bar {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.led-dots-bar i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.led-picker-tray {
+  border-top: 1px solid #dbeafe;
+  background: #f8fafc;
+  padding: 8px;
+}
+
+.led-tray-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  margin-bottom: 6px;
+}
+
+.led-tray-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.led-swatch-btn {
+  border: 1px solid var(--slate-200);
+  background: #fff;
+  border-radius: 6px;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.led-swatch-btn:hover {
+  border-color: var(--blue-500);
+  background: #eff6ff;
+}
+
+.led-swatch-icon {
+  width: 24px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.led-swatch-icon svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.led-swatch-btn small {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--slate-700);
+}
+
 /* Center Workspace */
 .workspace-col {
   flex: 1;

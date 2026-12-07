@@ -2,7 +2,7 @@
  * ARVO Virtual Robotics, IoT & Electronics Lab — Main Application Controller
  */
 
-import { CATEGORIES, COMPONENT_DEFS } from '../components/catalog.js';
+import { CATEGORIES, COMPONENT_DEFS, LED_VARIANTS } from '../components/catalog.js';
 import {
   BREADBOARD_PLUGGABLE_TYPES,
   findNearestBreadboardHole,
@@ -26,6 +26,7 @@ const uiState = {
   searchQuery: '',
   mobileTab: 'canvas',
   dockTab: 'code',
+  ledPickerOpen: false,
   toolMode: 'select', // 'select' | 'wire' | 'pan'
   zoom: 1,
   panX: 0,
@@ -305,8 +306,10 @@ function renderCategories() {
 }
 
 function renderPalette() {
+  const prevScroll = el.paletteGrid.scrollTop;
   const q = uiState.searchQuery.trim().toLowerCase();
   const defs = Object.values(COMPONENT_DEFS).filter((d) => {
+    if (d.paletteGroup === 'led_variant' && !q) return false;
     const catOk = uiState.activeCategory === 'all' || d.category === uiState.activeCategory;
     const qOk = !q || d.name.toLowerCase().includes(q) || d.subtitle.toLowerCase().includes(q);
     return catOk && qOk;
@@ -326,23 +329,51 @@ function renderPalette() {
   el.paletteGrid.innerHTML = Array.from(groups.entries())
     .map(([catId, items]) => {
       const catLabel = CATEGORIES.find((c) => c.id === catId)?.label || catId;
+      const hasLedPicker = catId === 'outputs' && !q;
       return `
         <div class="palette-group-card">
           <div class="palette-group-head">${catLabel}</div>
           <div class="palette-items">
             ${items
-              .map(
-                (item) => `
-                <button type="button" class="part-card" data-add-type="${item.type}" title="Tap to add ${item.name}">
-                  <div class="part-thumb">${renderComponentSvg({ type: item.type }, {})}</div>
-                  <span class="part-name">${item.name}</span>
-                </button>`
-              )
+              .map((item) => {
+                if (item.paletteGroup === 'led_picker' && !q) {
+                  return `
+                    <button type="button" class="part-card ${uiState.ledPickerOpen ? 'picker-open' : ''}" data-led-picker="true" title="Choose from 5 LED colors">
+                      <div class="part-thumb">${renderComponentSvg({ type: 'led_red' }, {})}</div>
+                      <span class="part-name">LED (5 Types)</span>
+                      <span class="led-dots-bar" aria-hidden="true">
+                        <i style="background:#ef4444"></i><i style="background:#22c55e"></i><i style="background:#3b82f6"></i><i style="background:#facc15"></i><i style="background:#f8fafc;border:1px solid #94a3b8"></i>
+                      </span>
+                    </button>`;
+                }
+                return `
+                  <button type="button" class="part-card" data-add-type="${item.type}" title="Tap to add ${item.name}">
+                    <div class="part-thumb">${renderComponentSvg({ type: item.type }, {})}</div>
+                    <span class="part-name">${item.name}</span>
+                  </button>`;
+              })
               .join('')}
           </div>
+          ${
+            hasLedPicker && uiState.ledPickerOpen
+              ? `<div class="led-picker-tray">
+                   <div class="led-tray-title">Select LED Type (5)</div>
+                   <div class="led-tray-grid">
+                     ${LED_VARIANTS.map(
+                       (v) => `
+                       <button type="button" class="led-swatch-btn" data-add-type="${v.type}" title="Add ${v.name} (${v.subtitle})">
+                         <span class="led-swatch-icon">${renderComponentSvg({ type: v.type }, {})}</span>
+                         <small>${v.shortName}</small>
+                       </button>`
+                     ).join('')}
+                   </div>
+                 </div>`
+              : ''
+          }
         </div>`;
     })
     .join('');
+  el.paletteGrid.scrollTop = prevScroll;
 }
 
 function formatEndpointLabel(compId, pinId) {
@@ -955,8 +986,17 @@ function bindEvents() {
       return;
     }
 
+    const ledPickerBtn = e.target.closest('[data-led-picker]');
+    if (ledPickerBtn) {
+      uiState.ledPickerOpen = !uiState.ledPickerOpen;
+      renderPalette();
+      return;
+    }
+
     const partCard = e.target.closest('[data-add-type]');
     if (partCard) {
+      uiState.ledPickerOpen = false;
+      renderPalette();
       addComponentToCanvas(partCard.dataset.addType);
       return;
     }

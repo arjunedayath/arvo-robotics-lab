@@ -2,6 +2,8 @@
  * ARVO Realistic SVG Component Artwork (with Per-Pin Silkscreen Labels on All Components)
  */
 
+import { COMPONENT_DEFS } from '../components/catalog.js';
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -382,19 +384,26 @@ export function renderComponentSvg(comp, ctx = {}) {
         </svg>`;
     }
 
-    case 'led_red': {
+    case 'led_red':
+    case 'led_green':
+    case 'led_blue':
+    case 'led_yellow':
+    case 'led_white': {
+      const def = COMPONENT_DEFS[type] || COMPONENT_DEFS.led_red;
       const b = visual.brightness || 0;
       const lit = b > 0.05;
       const oc = Boolean(visual.overcurrent);
+      const domeFill = lit ? def.ledColor : def.ledDark;
+      const glowRgba = oc ? 'rgba(239,68,68,0.5)' : `rgba(${def.glowRgb},${0.18 + b * 0.45})`;
       return `
         <svg viewBox="0 0 46 64" width="46" height="64" class="comp-svg">
-          ${lit ? `<circle cx="23" cy="22" r="20" fill="${oc ? 'rgba(239,68,68,0.5)' : `rgba(239,68,68,${0.15 + b * 0.45})`}"/>` : ''}
-          <path d="M13 34 L13 20 A10 10 0 0 1 33 20 L33 34 Z" fill="${lit ? '#ef4444' : '#991b1b'}" stroke="#7f1d1d" stroke-width="1.5"/>
-          <rect x="11" y="33" width="24" height="5" rx="1" fill="#dc2626"/>
-          <line x1="16" y1="38" x2="16" y2="56" stroke="#94a3b8" stroke-width="2.5"/>
-          <line x1="30" y1="38" x2="30" y2="56" stroke="#64748b" stroke-width="2.5"/>
-          <text x="11" y="52" text-anchor="end" fill="#dc2626" font-size="6.5" font-weight="800" font-family="monospace">A</text>
-          <text x="35" y="52" text-anchor="start" fill="#334155" font-size="6.5" font-weight="800" font-family="monospace">K</text>
+          ${lit ? `<circle cx="23" cy="22" r="20" fill="${glowRgba}"/>` : ''}
+          <path d="M13 34 L13 20 A10 10 0 0 1 33 20 L33 34 Z" fill="${domeFill}" stroke="${def.ledStroke}" stroke-width="1.5"/>
+          <rect x="11" y="33" width="24" height="5" rx="1" fill="${def.ledBase}"/>
+          <line x1="15" y1="38" x2="15" y2="56" stroke="#94a3b8" stroke-width="2.5"/>
+          <line x1="31" y1="38" x2="31" y2="56" stroke="#64748b" stroke-width="2.5"/>
+          <text x="10" y="52" text-anchor="end" fill="#dc2626" font-size="6.5" font-weight="800" font-family="monospace">A</text>
+          <text x="36" y="52" text-anchor="start" fill="#334155" font-size="6.5" font-weight="800" font-family="monospace">K</text>
           ${oc ? `<text x="23" y="10" text-anchor="middle" fill="#dc2626" font-size="8" font-weight="800">⚠ OC</text>` : ''}
         </svg>`;
     }

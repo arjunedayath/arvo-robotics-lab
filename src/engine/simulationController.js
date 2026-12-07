@@ -3,6 +3,7 @@
  * Bridges CircuitGraph + PhysicsWorld + ArduinoVM into a coherent real-time simulation loop.
  */
 
+import { LED_TYPES, getComponentDef } from '../components/catalog.js';
 import { analyzeCircuit } from './circuitGraph.js';
 import { ArduinoVM, compileSketch, normalizeAnalogPin, normalizePin } from './arduinoVM.js';
 import { createDefaultPhysics, distanceToEchoMicros, stepPhysics } from './physicsWorld.js';
@@ -478,16 +479,17 @@ export class SimulationController {
     const isRunning = this.running;
     const l298nMotors = new Set();
 
-    // LEDs
+    // LEDs (Red, Green, Blue, Yellow, White)
     for (const comp of this.components) {
-      if (comp.type === 'led_red') {
+      if (LED_TYPES.has(comp.type)) {
         const topo = this.circuit.ledTopologies.get(comp.id);
+        const vf = getComponentDef(comp.type)?.vf ?? 2.0;
         let brightness = 0;
         if (isRunning && topo?.valid) {
           if (topo.mcuPin) {
             brightness = (this.pinPwm[topo.mcuPin] ?? 0) / 255;
           } else if (topo.railVolts) {
-            brightness = topo.railVolts >= 2.0 ? 1 : 0;
+            brightness = topo.railVolts >= vf ? 1 : 0;
           }
         }
         this.actuatorVisuals[comp.id] = {
