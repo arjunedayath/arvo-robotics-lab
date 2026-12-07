@@ -6,6 +6,7 @@
 import { analyzeCircuit } from './circuitGraph.js';
 import { ArduinoVM, compileSketch, normalizeAnalogPin, normalizePin } from './arduinoVM.js';
 import { createDefaultPhysics, distanceToEchoMicros, stepPhysics } from './physicsWorld.js';
+import { OledFramebuffer } from './oledCanvas.js';
 
 export class SimulationController {
   constructor() {
@@ -40,12 +41,7 @@ export class SimulationController {
       cursorCol: 0,
       cursorRow: 0,
     };
-    this.oled = {
-      initialized: false,
-      lines: [],
-      cursorX: 0,
-      cursorY: 0,
-    };
+    this.oled = new OledFramebuffer();
 
     // Live visual actuator states (keyed by compId)
     this.actuatorVisuals = {};
@@ -88,12 +84,8 @@ export class SimulationController {
       cursorCol: 0,
       cursorRow: 0,
     };
-    this.oled = {
-      initialized: false,
-      lines: [],
-      cursorX: 0,
-      cursorY: 0,
-    };
+    if (this.oled?.reset) this.oled.reset();
+    else this.oled = new OledFramebuffer();
     this.actuatorVisuals = {};
     this.telemetryHistory = [];
     this._lastSampleMs = -1000;
@@ -195,11 +187,12 @@ export class SimulationController {
             const pressed = Boolean(this.componentStates[item.comp.id]?.pressed);
             const otherPin = item.pinId === 'P1' ? 'P2' : 'P1';
             if (this.circuit.isNetConnectedToGnd(item.comp.id, otherPin)) {
-              // Pullup button to GND: pressed => LOW (0), released => HIGH (1) if INPUT_PULLUP
+              // Button wired to GND (INPUT_PULLUP or external pullup resistor)
               if (pressed) return 0;
-              return this.pinModes[id] === 2 ? 1 : 0;
+              return (this.pinModes[id] === 2 || this.circuit.hasPullResistorToPower(item.comp.id, item.pinId)) ? 1 : 0;
             }
-            if (this.circuit.isNetConnectedTo5V(item.comp.id, otherPin)) {
+            if (this.circuit.isNetConnectedToPowerRail(item.comp.id, otherPin)) {
+              // Button wired to 5V or 3.3V rail
               return pressed ? 1 : 0;
             }
           }
@@ -316,27 +309,91 @@ export class SimulationController {
       oledInit: () => {
         if (this._hasReadyI2C('oled_096')) {
           this.oled.initialized = true;
-          this.oled.lines = ['', '', '', ''];
+          return 1;
         }
+        return 0;
       },
       oledClear: () => {
         if (!this._hasReadyI2C('oled_096')) return;
-        this.oled.lines = [];
-        this.oled.cursorX = 0;
-        this.oled.cursorY = 0;
+        this.oled.clearDisplay();
+      },
+      oledDisplay: () => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.display();
       },
       oledSetCursor: (x, y) => {
-        this.oled.cursorX = x;
-        this.oled.cursorY = y;
+        this.oled.cursorX = Math.trunc(Number(x) || 0);
+        this.oled.cursorY = Math.trunc(Number(y) || 0);
+      },
+      oledSetTextSize: (s) => {
+        this.oled.textSize = Math.max(1, Math.min(4, Math.trunc(Number(s) || 1)));
+      },
+      oledSetTextColor: (fg, bg) => {
+        this.oled.textColor = fg === 0 ? 0 : 1;
+        this.oled.textBg = bg === undefined ? this.oled.textColor : (bg === 0 ? 0 : 1);
+      },
+      oledSetTextWrap: (w) => {
+        this.oled.textWrap = Boolean(w);
+      },
+      oledInvertDisplay: (inv) => {
+        this.oled.inverted = Boolean(inv);
       },
       oledPrint: (str, newline) => {
         if (!this._hasReadyI2C('oled_096')) return;
-        const lineIdx = Math.max(0, Math.min(5, Math.floor(this.oled.cursorY / 12)));
-        while (this.oled.lines.length <= lineIdx) this.oled.lines.push('');
-        this.oled.lines[lineIdx] = (this.oled.lines[lineIdx] || '') + str;
-        if (newline) this.oled.cursorY += 12;
+        this.oled.print(str, newline);
       },
-      oledDisplay: () => {},
+      oledDrawPixel: (x, y, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.drawPixel(x, y, c ?? 1);
+      },
+      oledDrawLine: (x0, y0, x1, y1, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.drawLine(x0, y0, x1, y1, c ?? 1);
+      },
+      oledDrawFastHLine: (x, y, w, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.drawFastHLine(x, y, w, c ?? 1);
+      },
+      oledDrawFastVLine: (x, y, h, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.drawFastVLine(x, y, h, c ?? 1);
+      },
+      oledDrawRect: (x, y, w, h, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.drawRect(x, y, w, h, c ?? 1);
+      },
+      oledFillRect: (x, y, w, h, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.fillRect(x, y, w, h, c ?? 1);
+      },
+      oledDrawRoundRect: (x, y, w, h, r, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.drawRoundRect(x, y, w, h, r, c ?? 1);
+      },
+      oledFillRoundRect: (x, y, w, h, r, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.fillRoundRect(x, y, w, h, r, c ?? 1);
+      },
+      oledDrawCircle: (x, y, r, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.drawCircle(x, y, r, c ?? 1);
+      },
+      oledFillCircle: (x, y, r, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.fillCircle(x, y, r, c ?? 1);
+      },
+      oledDrawTriangle: (x0, y0, x1, y1, x2, y2, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.drawTriangle(x0, y0, x1, y1, x2, y2, c ?? 1);
+      },
+      oledFillTriangle: (x0, y0, x1, y1, x2, y2, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.fillTriangle(x0, y0, x1, y1, x2, y2, c ?? 1);
+      },
+      oledDrawBitmap: (x, y, bmp, w, h, c) => {
+        if (!this._hasReadyI2C('oled_096')) return;
+        this.oled.drawBitmap(x, y, bmp, w, h, c ?? 1);
+      },
     };
   }
 

@@ -885,13 +885,13 @@ function setupCanvasInteractions() {
       const { compId, startMs } = activeButtonHold;
       activeButtonHold = null;
       const elapsed = Date.now() - startMs;
-      if (elapsed < 260) {
-        // Guarantee a clean 350ms pulse so Arduino loop() reads quick taps reliably
+      if (elapsed < 160) {
+        // Guarantee a clean 160ms pulse so fast game loops catch quick taps reliably
         quickTapReleaseTimer = setTimeout(() => {
           sim.componentStates[compId] = { ...sim.componentStates[compId], pressed: false };
           sim.reanalyzeCircuit();
           renderCanvas();
-        }, Math.max(120, 350 - elapsed));
+        }, Math.max(60, 160 - elapsed));
       } else {
         sim.componentStates[compId] = { ...sim.componentStates[compId], pressed: false };
         sim.reanalyzeCircuit();
@@ -1210,7 +1210,7 @@ function loop(ts) {
   lastTs = ts;
   if (sim.running) {
     sim.step(dt);
-    if (!dragState && !activeButtonHold && ts - lastRenderTs >= 90) {
+    if (!dragState && ts - lastRenderTs >= 65) {
       lastRenderTs = ts;
       renderCanvas();
       renderTelemetrySmart();

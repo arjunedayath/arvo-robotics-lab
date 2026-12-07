@@ -480,6 +480,20 @@ export function analyzeCircuit(components, wires, componentStates = {}, physics 
     return uf.find(nodeKey(compId, pinId)) === net5V;
   }
 
+  function isNetConnectedToPowerRail(compId, pinId) {
+    const net = uf.find(nodeKey(compId, pinId));
+    return Boolean((net5V && net === net5V) || (net3V3 && net === net3V3));
+  }
+
+  function hasPullResistorToPower(compId, pinId) {
+    const net = uf.find(nodeKey(compId, pinId));
+    for (const edge of resistiveEdges) {
+      const other = edge.n1 === net ? edge.n2 : edge.n2 === net ? edge.n1 : null;
+      if (other && ((net5V && other === net5V) || (net3V3 && other === net3V3))) return true;
+    }
+    return false;
+  }
+
   return {
     mcu,
     mcuVref,
@@ -495,6 +509,8 @@ export function analyzeCircuit(components, wires, componentStates = {}, physics 
     getConnectedCompPins,
     isNetConnectedToGnd,
     isNetConnectedTo5V,
+    isNetConnectedToPowerRail,
+    hasPullResistorToPower,
     findSignalSource,
     findGroundPath,
     getNetRoot: (compId, pinId) => uf.find(nodeKey(compId, pinId)),

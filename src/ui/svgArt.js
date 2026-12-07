@@ -199,9 +199,9 @@ export function renderComponentSvg(comp, ctx = {}) {
     }
 
     case 'oled_096': {
-      const oled = ctx.oled || { initialized: false, lines: [] };
-      const lit = running && oled.initialized;
-      const lines = (oled.lines || []).slice(0, 4);
+      const oled = ctx.oled;
+      const lit = running && oled?.initialized;
+      const pixelPath = lit && typeof oled.toSvgPath === 'function' ? oled.toSvgPath() : '';
       const pins = [
         { x: 21, t: 'GND' },
         { x: 41, t: 'VCC' },
@@ -219,16 +219,14 @@ export function renderComponentSvg(comp, ctx = {}) {
               <text x="${p.x}" y="22" text-anchor="middle" fill="#ffffff" font-size="5.6" font-weight="700" font-family="monospace">${p.t}</text>`
             )
             .join('')}
-          <rect x="10" y="26" width="82" height="64" rx="3" fill="#020617" stroke="#334155"/>
+          <rect x="7" y="27" width="88" height="58" rx="3" fill="#020617" stroke="#334155"/>
           ${
             lit
-              ? lines
-                  .map(
-                    (ln, idx) =>
-                      `<text x="15" y="${41 + idx * 12}" fill="#38bdf8" font-size="8.2" font-family="monospace">${escapeHtml(ln.slice(0, 14))}</text>`
-                  )
-                  .join('')
-              : `<text x="51" y="61" text-anchor="middle" fill="#475569" font-size="7.5" font-family="monospace">OLED 0.96"</text>`
+              ? `<svg x="9" y="34" width="84" height="42" viewBox="0 0 128 64">
+                   <rect x="0" y="0" width="128" height="64" fill="#020617"/>
+                   ${pixelPath ? `<path d="${pixelPath}" fill="#38bdf8" shape-rendering="crispEdges"/>` : ''}
+                 </svg>`
+              : `<text x="51" y="59" text-anchor="middle" fill="#475569" font-size="7.5" font-family="monospace">OLED 0.96"</text>`
           }
         </svg>`;
     }

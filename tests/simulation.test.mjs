@@ -225,3 +225,32 @@ void loop() {
     sim.circuit.getNetRoot('breadboard', 'B_10_f')
   );
 });
+
+test('Scenario 6: ESP32 OLED Flappy Bird renders graphics primitives (fillRect, fillCircle, drawPixel, drawLine) and responds to push button', () => {
+  const sc = SCENARIOS.find((s) => s.id === 'esp32_flappy_oled');
+  assert.ok(sc, 'esp32_flappy_oled scenario should exist');
+  const sim = new SimulationController();
+  sim.loadCircuit(sc);
+  assert.equal(sim.start().ok, true, sim.compileError);
+  sim.step(100);
+
+  // Title screen renders "FLAPPY BIRD" text AND graphics (circle, pipe fillRect, ground drawLine)
+  assert.equal(sim.oled.initialized, true);
+  assert.ok(sim.oled.lines.some((l) => l.includes('FLAPPY BIRD')));
+  const pathTitle = sim.oled.toSvgPath();
+  assert.ok(pathTitle.length > 100, 'Expected non-empty OLED pixel path');
+  // Check pipe pixels at x=105, y=5 (inside fillRect(102, 0, 10, 22)) and ground at y=62
+  assert.equal(sim.oled.front[5 * 128 + 105], 1, 'Expected top pipe fillRect pixel ON');
+  assert.equal(sim.oled.front[62 * 128 + 50], 1, 'Expected ground drawLine pixel ON');
+  // Check eye pixel cleared inside fillCircle at (66, 32)
+  assert.equal(sim.oled.front[32 * 128 + 66], 0, 'Expected bird eye drawPixel(..., BLACK) OFF');
+
+  // Buzzer is silent on title screen before pressing button
+  assert.equal(sim.actuatorVisuals['buz1'].active, false);
+
+  // Press ESP32 push button on D4 -> game starts, logs "Game Started!", and flaps with buzzer
+  sim.componentStates['btn1'] = { pressed: true };
+  sim.step(120);
+  assert.ok(sim.serialLines.some((l) => l.includes('Game Started!')), 'Push button should start Flappy Bird');
+  assert.equal(sim.actuatorVisuals['buz1'].active, true, 'Flapping should sound buzzer');
+});

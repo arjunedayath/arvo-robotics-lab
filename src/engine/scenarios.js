@@ -554,6 +554,158 @@ void loop() {
   delay(200);
 }`,
   },
+
+  {
+    id: 'esp32_flappy_oled',
+    title: 'ESP32 OLED Flappy Bird Game',
+    badge: 'OLED Graphics',
+    difficulty: 'Intermediate',
+    description:
+      'Interactive ESP32 mini-game rendering sprites and geometry (fillCircle, fillRect, drawLine, drawPixel) on a 128×64 SSD1306 OLED display. Tap or hold the Push Button to flap through pipes!',
+    roverMode: false,
+    physics: {
+      ambientTempC: 25.0,
+      humidityPct: 50,
+      roverMode: false,
+    },
+    components: [
+      { id: 'esp1', type: 'esp32', x: 185, y: 112 },
+      { id: 'btn1', type: 'push_button', x: 78, y: 175 },
+      { id: 'buz1', type: 'buzzer', x: 78, y: 265 },
+      { id: 'oled1', type: 'oled_096', x: 405, y: 155 },
+    ],
+    wires: [
+      { id: 'w1', from: { compId: 'oled1', pinId: 'VCC' }, to: { compId: 'esp1', pinId: '3V3' }, color: '#ef4444' },
+      { id: 'w2', from: { compId: 'oled1', pinId: 'GND' }, to: { compId: 'esp1', pinId: 'GND3' }, color: '#1e293b' },
+      { id: 'w3', from: { compId: 'oled1', pinId: 'SDA' }, to: { compId: 'esp1', pinId: 'D21' }, color: '#3b82f6' },
+      { id: 'w4', from: { compId: 'oled1', pinId: 'SCL' }, to: { compId: 'esp1', pinId: 'D22' }, color: '#8b5cf6' },
+      { id: 'w5', from: { compId: 'btn1', pinId: 'P1' }, to: { compId: 'esp1', pinId: 'D4' }, color: '#22c55e' },
+      { id: 'w6', from: { compId: 'btn1', pinId: 'P2' }, to: { compId: 'esp1', pinId: 'GND1' }, color: '#1e293b' },
+      { id: 'w7', from: { compId: 'buz1', pinId: 'POS' }, to: { compId: 'esp1', pinId: 'D18' }, color: '#f97316' },
+      { id: 'w8', from: { compId: 'buz1', pinId: 'NEG' }, to: { compId: 'esp1', pinId: 'GND2' }, color: '#1e293b' },
+    ],
+    code: `#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+#define BTN_PIN 4
+#define BUZ_PIN 18
+
+Adafruit_SSD1306 display(128, 64, &Wire, -1);
+
+float birdY = 28.0;
+float birdVel = 0.0;
+int pipeX[2] = {100, 168};
+int gapY[2] = {26, 36};
+int score = 0;
+bool started = false;
+bool gameOver = false;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BTN_PIN, INPUT_PULLUP);
+  pinMode(BUZ_PIN, OUTPUT);
+  Wire.begin(21, 22);
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  display.setTextColor(SSD1306_WHITE);
+}
+
+void loop() {
+  bool flap = (digitalRead(BTN_PIN) == LOW);
+
+  if (!started) {
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setCursor(26, 10);
+    display.println("FLAPPY BIRD");
+    display.fillCircle(64, 34, 5, SSD1306_WHITE);
+    display.drawPixel(66, 32, SSD1306_BLACK);
+    display.fillRect(102, 0, 10, 22, SSD1306_WHITE);
+    display.fillRect(102, 42, 10, 22, SSD1306_WHITE);
+    display.drawLine(0, 62, 127, 62, SSD1306_WHITE);
+    display.setCursor(16, 50);
+    display.print("PRESS BTN TO PLAY");
+    display.display();
+
+    if (flap) {
+      started = true;
+      birdY = 28.0;
+      birdVel = -2.6;
+      Serial.println("Game Started!");
+    }
+    delay(60);
+    return;
+  }
+
+  if (gameOver) {
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setCursor(32, 16);
+    display.println("GAME OVER!");
+    display.setCursor(34, 30);
+    display.print("Score: ");
+    display.println(score);
+    display.setCursor(18, 46);
+    display.print("PRESS TO RETRY");
+    display.display();
+    if (flap) {
+      birdY = 28.0;
+      birdVel = -2.4;
+      pipeX[0] = 108; pipeX[1] = 176;
+      score = 0;
+      gameOver = false;
+    }
+    delay(80);
+    return;
+  }
+
+  if (flap) {
+    birdVel = -2.5;
+    tone(BUZ_PIN, 980);
+  } else {
+    noTone(BUZ_PIN);
+  }
+
+  birdVel += 0.35;
+  birdY += birdVel;
+
+  display.clearDisplay();
+  display.drawLine(0, 63, 127, 63, SSD1306_WHITE);
+
+  for (int i = 0; i < 2; i++) {
+    pipeX[i] -= 3;
+    if (pipeX[i] < -10) {
+      pipeX[i] = 128;
+      gapY[i] = random(18, 44);
+      score++;
+      Serial.print("Score: ");
+      Serial.println(score);
+    }
+    int topH = gapY[i] - 12;
+    int botY = gapY[i] + 12;
+    if (topH > 0) display.fillRect(pipeX[i], 0, 10, topH, SSD1306_WHITE);
+    display.fillRect(pipeX[i], botY, 10, 63 - botY, SSD1306_WHITE);
+
+    if (pipeX[i] < 32 && pipeX[i] + 10 > 22) {
+      if (birdY - 4 < topH || birdY + 4 > botY) {
+        gameOver = true;
+      }
+    }
+  }
+
+  if (birdY < 4 || birdY > 59) gameOver = true;
+
+  // Bird sprite (circle + eye pixel + wing)
+  display.fillCircle(26, (int)birdY, 4, SSD1306_WHITE);
+  display.drawPixel(28, (int)birdY - 1, SSD1306_BLACK);
+  display.drawLine(21, (int)birdY, 24, (int)birdY + 1, SSD1306_WHITE);
+
+  display.setCursor(4, 2);
+  display.print(score);
+  display.display();
+  delay(55);
+}`,
+  },
 ];
 
 export const CHALLENGES = [
