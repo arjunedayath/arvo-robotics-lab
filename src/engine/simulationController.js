@@ -107,6 +107,11 @@ export class SimulationController {
 
   start() {
     this.reanalyzeCircuit();
+    if (!this.circuit?.mcu) {
+      this.running = false;
+      this.compileError = 'Add a microcontroller (Arduino Uno R3 or ESP32) from Parts to run simulation.';
+      return { ok: false, error: this.compileError };
+    }
     if (this.circuit?.shortCircuit) {
       this.running = false;
       this.compileError = 'Cannot start: Short circuit detected between VCC and GND.';

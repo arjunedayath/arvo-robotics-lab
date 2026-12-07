@@ -240,16 +240,17 @@ function loadScenario(scenarioObj, challengeObj = null) {
 }
 
 function createBlankCircuit() {
-  if (sim.running) return showLockBanner('Stop simulation before creating a new circuit.');
+  if (sim.running) return showLockBanner('Stop simulation before creating a new project.');
+  const blank = SCENARIOS.find((s) => s.id === 'new_project');
+  if (blank) {
+    loadScenario(blank);
+    return;
+  }
   pushUndoSnapshot();
   uiState.activeChallenge = null;
   el.challengeBanner.classList.add('hidden');
-  sim.loadCircuit({
-    components: [{ id: 'uno1', type: 'arduino_uno', x: 220, y: 170 }],
-    wires: [],
-    code: `void setup() {\n  Serial.begin(9600);\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(13, HIGH);\n  Serial.println("ARVO Ready");\n  delay(1000);\n  digitalWrite(13, LOW);\n  delay(1000);\n}`,
-  });
-  el.circuitTitle.textContent = 'Untitled ARVO Circuit';
+  sim.loadCircuit({ components: [], wires: [], code: '' });
+  el.circuitTitle.textContent = 'New Project';
   el.codeEditor.value = sim.code;
   updateCodeLines();
   syncWorldControlsFromPhysics();
@@ -1147,7 +1148,7 @@ function bindEvents() {
   document.getElementById('btn-exit-challenge').addEventListener('click', () => {
     uiState.activeChallenge = null;
     el.challengeBanner.classList.add('hidden');
-    loadScenario(SCENARIOS[0]);
+    loadScenario(SCENARIOS.find((s) => s.id === 'climate_proximity') || SCENARIOS[0]);
   });
 
   // Save / Export community builds
@@ -1247,13 +1248,16 @@ function renderTelemetrySmart() {
 }
 
 function init() {
-  el.scenarioSelect.innerHTML = SCENARIOS.map((s) => `<option value="${s.id}">${s.title}</option>`).join('');
+  el.scenarioSelect.innerHTML = SCENARIOS.map((s) =>
+    `<option value="${s.id}">${s.id === 'new_project' ? '+ New Project' : s.title}</option>`
+  ).join('');
   renderCategories();
   renderPalette();
   setupCanvasInteractions();
   bindEvents();
   setMobileTab('canvas');
-  loadScenario(SCENARIOS[0]);
+  const defaultScenario = SCENARIOS.find((s) => s.id === 'climate_proximity') || SCENARIOS[0];
+  loadScenario(defaultScenario);
   requestAnimationFrame(loop);
 }
 

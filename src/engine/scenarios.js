@@ -4,6 +4,38 @@
 
 export const SCENARIOS = [
   {
+    id: 'new_project',
+    title: 'New Project',
+    badge: 'Empty Breadboard',
+    difficulty: 'Custom',
+    description:
+      'Start with a clean 400-point solderless breadboard. Drag and drop an Arduino Uno or ESP32, sensors, displays, and actuators from Parts, then wire them directly through the breadboard.',
+    roverMode: false,
+    physics: {
+      ambientTempC: 25.0,
+      humidityPct: 50,
+      obstacleDistCm: 25.0,
+      ambientLux: 450,
+      roverMode: false,
+    },
+    components: [],
+    wires: [],
+    code: `// ARVO New Project — Drag an Arduino Uno or ESP32 from Parts to begin!
+void setup() {
+  Serial.begin(9600);
+  pinMode(13, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(13, HIGH);
+  Serial.println("ARVO Ready");
+  delay(1000);
+  digitalWrite(13, LOW);
+  delay(1000);
+}`,
+  },
+
+  {
     id: 'climate_proximity',
     title: 'Smart Climate & Proximity Station',
     badge: 'IoT + Robotics',
@@ -128,161 +160,6 @@ void loop() {
   }
 
   delay(800);
-}`,
-  },
-
-  {
-    id: 'autonomous_rover',
-    title: 'Autonomous Obstacle-Avoiding Rover',
-    badge: '2D Robotics Arena',
-    difficulty: 'Intermediate',
-    description:
-      'Differential-drive robot with L298N H-bridge motor driver, dual DC motors, servo-mounted HC-SR04 ultrasonic scanner, and warning buzzer. Drives inside a live 2D room with obstacles and avoids collisions autonomously.',
-    roverMode: true,
-    physics: {
-      ambientTempC: 24.0,
-      humidityPct: 50,
-      obstacleDistCm: 63.0,
-      ambientLux: 500,
-      roverMode: true,
-    },
-    components: [
-      { id: 'uno1', type: 'arduino_uno', x: 130, y: 175 },
-      { id: 'drv1', type: 'l298n', x: 420, y: 175 },
-      { id: 'motL', type: 'dc_motor', x: 410, y: 42 },
-      { id: 'motR', type: 'dc_motor', x: 525, y: 42 },
-      { id: 'us1', type: 'ultrasonic', x: 185, y: 46 },
-      { id: 'srv1', type: 'servo_sg90', x: 55, y: 180 },
-      { id: 'buz1', type: 'buzzer', x: 565, y: 215 },
-    ],
-    wires: [
-      // L298N power & control
-      { id: 'w1', from: { compId: 'drv1', pinId: 'VCC' }, to: { compId: 'uno1', pinId: '5V' }, color: '#ef4444' },
-      { id: 'w2', from: { compId: 'drv1', pinId: 'GND' }, to: { compId: 'uno1', pinId: 'GND1' }, color: '#1e293b' },
-      { id: 'w3', from: { compId: 'drv1', pinId: 'ENA' }, to: { compId: 'uno1', pinId: 'D5' }, color: '#f59e0b' },
-      { id: 'w4', from: { compId: 'drv1', pinId: 'IN1' }, to: { compId: 'uno1', pinId: 'D2' }, color: '#3b82f6' },
-      { id: 'w5', from: { compId: 'drv1', pinId: 'IN2' }, to: { compId: 'uno1', pinId: 'D3' }, color: '#6366f1' },
-      { id: 'w6', from: { compId: 'drv1', pinId: 'IN3' }, to: { compId: 'uno1', pinId: 'D4' }, color: '#22c55e' },
-      { id: 'w7', from: { compId: 'drv1', pinId: 'IN4' }, to: { compId: 'uno1', pinId: 'D7' }, color: '#14b8a6' },
-      { id: 'w8', from: { compId: 'drv1', pinId: 'ENB' }, to: { compId: 'uno1', pinId: 'D6' }, color: '#f97316' },
-      // Motors -> L298N outputs
-      { id: 'w9', from: { compId: 'drv1', pinId: 'OUT1' }, to: { compId: 'motL', pinId: 'M_POS' }, color: '#ef4444' },
-      { id: 'w10', from: { compId: 'drv1', pinId: 'OUT2' }, to: { compId: 'motL', pinId: 'M_NEG' }, color: '#1e293b' },
-      { id: 'w11', from: { compId: 'drv1', pinId: 'OUT3' }, to: { compId: 'motR', pinId: 'M_POS' }, color: '#ef4444' },
-      { id: 'w12', from: { compId: 'drv1', pinId: 'OUT4' }, to: { compId: 'motR', pinId: 'M_NEG' }, color: '#1e293b' },
-      // Ultrasonic -> D11, D12
-      { id: 'w13', from: { compId: 'us1', pinId: 'VCC' }, to: { compId: 'uno1', pinId: '5V' }, color: '#ef4444' },
-      { id: 'w14', from: { compId: 'us1', pinId: 'GND' }, to: { compId: 'uno1', pinId: 'GND1' }, color: '#1e293b' },
-      { id: 'w15', from: { compId: 'us1', pinId: 'TRIG' }, to: { compId: 'uno1', pinId: 'D11' }, color: '#eab308' },
-      { id: 'w16', from: { compId: 'us1', pinId: 'ECHO' }, to: { compId: 'uno1', pinId: 'D12' }, color: '#f97316' },
-      // Servo neck -> D9
-      { id: 'w17', from: { compId: 'srv1', pinId: 'VCC' }, to: { compId: 'uno1', pinId: '5V' }, color: '#ef4444' },
-      { id: 'w18', from: { compId: 'srv1', pinId: 'GND' }, to: { compId: 'uno1', pinId: 'GND2' }, color: '#1e293b' },
-      { id: 'w19', from: { compId: 'srv1', pinId: 'SIG' }, to: { compId: 'uno1', pinId: 'D9' }, color: '#06b6d4' },
-      // Buzzer -> D10
-      { id: 'w20', from: { compId: 'buz1', pinId: 'POS' }, to: { compId: 'uno1', pinId: 'D10' }, color: '#ec4899' },
-      { id: 'w21', from: { compId: 'buz1', pinId: 'NEG' }, to: { compId: 'uno1', pinId: 'GND2' }, color: '#1e293b' },
-    ],
-    code: `#include <Servo.h>
-
-#define ENA 5
-#define IN1 2
-#define IN2 3
-#define IN3 4
-#define IN4 7
-#define ENB 6
-#define TRIG_PIN 11
-#define ECHO_PIN 12
-#define BUZZER_PIN 10
-
-Servo neckServo;
-
-float readDistance() {
-  digitalWrite(TRIG_PIN, LOW);
-  delayMicroseconds(2);
-  digitalWrite(TRIG_PIN, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(TRIG_PIN, LOW);
-  long dur = pulseIn(ECHO_PIN, HIGH);
-  return dur * 0.0343 / 2.0;
-}
-
-void moveForward(int spd) {
-  analogWrite(ENA, spd);
-  analogWrite(ENB, spd);
-  digitalWrite(IN1, HIGH); digitalWrite(IN2, LOW);
-  digitalWrite(IN3, HIGH); digitalWrite(IN4, LOW);
-}
-
-void turnLeft(int spd) {
-  analogWrite(ENA, spd);
-  analogWrite(ENB, spd);
-  digitalWrite(IN1, LOW);  digitalWrite(IN2, HIGH);
-  digitalWrite(IN3, HIGH); digitalWrite(IN4, LOW);
-}
-
-void turnRight(int spd) {
-  analogWrite(ENA, spd);
-  analogWrite(ENB, spd);
-  digitalWrite(IN1, HIGH); digitalWrite(IN2, LOW);
-  digitalWrite(IN3, LOW);  digitalWrite(IN4, HIGH);
-}
-
-void stopRover() {
-  analogWrite(ENA, 0);
-  analogWrite(ENB, 0);
-  digitalWrite(IN1, LOW); digitalWrite(IN2, LOW);
-  digitalWrite(IN3, LOW); digitalWrite(IN4, LOW);
-}
-
-void setup() {
-  Serial.begin(9600);
-  pinMode(ENA, OUTPUT); pinMode(IN1, OUTPUT); pinMode(IN2, OUTPUT);
-  pinMode(ENB, OUTPUT); pinMode(IN3, OUTPUT); pinMode(IN4, OUTPUT);
-  pinMode(TRIG_PIN, OUTPUT); pinMode(ECHO_PIN, INPUT);
-  pinMode(BUZZER_PIN, OUTPUT);
-  neckServo.attach(9);
-  neckServo.write(90);
-  Serial.println("ARVO Rover Online");
-}
-
-void loop() {
-  float frontDist = readDistance();
-  Serial.print("Front Distance: ");
-  Serial.print(frontDist, 1);
-  Serial.println(" cm");
-
-  if (frontDist < 30.0) {
-    stopRover();
-    tone(BUZZER_PIN, 1400);
-    delay(150);
-    noTone(BUZZER_PIN);
-
-    neckServo.write(35);
-    delay(250);
-    float leftDist = readDistance();
-
-    neckServo.write(145);
-    delay(250);
-    float rightDist = readDistance();
-
-    neckServo.write(90);
-    delay(150);
-
-    if (leftDist > rightDist) {
-      Serial.println("Obstacle ahead -> Turning LEFT");
-      turnLeft(190);
-      delay(420);
-    } else {
-      Serial.println("Obstacle ahead -> Turning RIGHT");
-      turnRight(190);
-      delay(420);
-    }
-    stopRover();
-  } else {
-    moveForward(185);
-    delay(120);
-  }
 }`,
   },
 
@@ -747,21 +624,19 @@ export const CHALLENGES = [
     },
   },
   {
-    id: 'chal_rover_check',
-    title: 'Test Autonomous Rover Avoidance',
+    id: 'chal_night_security',
+    title: 'Trigger Night Security Streetlight',
     difficulty: 'Intermediate',
     points: 200,
-    goal: 'Run the Autonomous Rover for at least 3 seconds without colliding with any obstacle.',
-    scenarioId: 'autonomous_rover',
+    goal: 'Start the Smart Streetlight in night conditions (< 50 lx) and trigger the IR Sensor obstacle detection so the LED turns full brightness and the buzzer sounds.',
+    scenarioId: 'smart_streetlight',
     mutate: (sc) => sc,
     verify: (sim) => {
-      if (!sim.vm || sim.vm.simMillis < 3000) {
-        return { passed: false, message: 'Let the Rover run for at least 3.0 simulated seconds.' };
+      if (!sim.running) return { passed: false, message: 'Start the simulation first.' };
+      if (!sim.actuatorVisuals['buz1']?.active || (sim.actuatorVisuals['led1']?.brightness || 0) < 0.9) {
+        return { passed: false, message: 'Set Ambient Light below 50 lx and trigger the IR Sensor obstacle.' };
       }
-      if ((sim.physics.rover?.collisionCount || 0) > 0) {
-        return { passed: false, message: `Rover had ${sim.physics.rover.collisionCount} collision(s). Reset and tune distance threshold.` };
-      }
-      return { passed: true, message: 'Zero collisions over 3+ seconds of autonomous navigation!' };
+      return { passed: true, message: 'Night security full-beam streetlight and buzzer alert verified!' };
     },
   },
 ];
@@ -795,12 +670,12 @@ export const LEARN_LESSONS = [
     scenarioId: 'smart_streetlight',
   },
   {
-    id: 'lesson_hbridge',
-    title: 'L298N Dual H-Bridge Motor Control',
-    duration: '10 min',
-    level: 'Robotics',
-    summary: 'Controlling wheel direction (IN1/IN2) and speed via PWM (ENA/ENB) for differential-drive robots.',
-    formula: 'ω = (v_R - v_L) / L_wheelbase',
-    scenarioId: 'autonomous_rover',
+    id: 'lesson_oled_gfx',
+    title: '128×64 SSD1306 I2C OLED Graphics',
+    duration: '8 min',
+    level: 'Displays',
+    summary: 'Drawing sprites, circles, rectangles, and score text using Adafruit_GFX double-buffered framebuffer commands.',
+    formula: 'display.clearDisplay() → draw → display.display()',
+    scenarioId: 'esp32_flappy_oled',
   },
 ];

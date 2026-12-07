@@ -43,19 +43,20 @@ test('Scenario 1: Smart Climate & Proximity Station computes real sensor & actua
   assert.match(sim.lcd.rows[0], /35\.4/);
 });
 
-test('Scenario 2: Autonomous Rover drives forward, raycasts obstacles, and turns without colliding', () => {
-  const sc = SCENARIOS.find((s) => s.id === 'autonomous_rover');
+test('New Project loads an empty breadboard and requires an MCU before starting simulation', () => {
+  const sc = SCENARIOS.find((s) => s.id === 'new_project');
+  assert.ok(sc, 'new_project should exist in SCENARIOS');
+  assert.equal(SCENARIOS[0].id, 'new_project', 'New Project should be first in SCENARIOS');
+  assert.equal(SCENARIOS.some((s) => s.id === 'autonomous_rover'), false, 'Autonomous Rover should be removed');
+
   const sim = new SimulationController();
   sim.loadCircuit(sc);
-  assert.equal(sim.start().ok, true);
+  assert.equal(sim.components.length, 0);
+  assert.equal(sim.wires.length, 0);
 
-  const startX = sim.physics.rover.x;
-  // Step 4 seconds in 50ms chunks
-  for (let i = 0; i < 80; i++) {
-    sim.step(50);
-  }
-  assert.ok(sim.physics.rover.x > startX + 5 || sim.physics.rover.headingDeg !== 0, 'Rover should move');
-  assert.equal(sim.physics.rover.collisionCount, 0, 'Rover should avoid obstacles without colliding');
+  const res = sim.start();
+  assert.equal(res.ok, false);
+  assert.match(res.error, /microcontroller/i);
 });
 
 test('Scenario 3: Smart Night Streetlight voltage divider responds accurately to lux and IR motion', () => {
@@ -118,7 +119,8 @@ test('Scenario 5: Servo Gate responds to potentiometer & push button override', 
 });
 
 test('Fault detection: Short circuit, missing ground, and LED overcurrent are detected accurately', () => {
-  const sc = structuredClone(SCENARIOS[0]);
+  const climateSc = SCENARIOS.find((s) => s.id === 'climate_proximity');
+  const sc = structuredClone(climateSc);
   const sim = new SimulationController();
 
   // 1. LED overcurrent challenge
@@ -147,7 +149,7 @@ test('Fault detection: Short circuit, missing ground, and LED overcurrent are de
   assert.equal(sim.circuit.shortCircuit, true);
 
   // 4. Real Uno R3 top SDA/SCL/GND0 pins work identically to A4/A5/GND1
-  const topI2cSc = structuredClone(SCENARIOS[0]);
+  const topI2cSc = structuredClone(climateSc);
   topI2cSc.wires = topI2cSc.wires.map((w) => {
     if (w.to.compId === 'uno1' && w.to.pinId === 'A4') return { ...w, to: { compId: 'uno1', pinId: 'SDA' } };
     if (w.to.compId === 'uno1' && w.to.pinId === 'A5') return { ...w, to: { compId: 'uno1', pinId: 'SCL' } };
