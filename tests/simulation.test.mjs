@@ -256,3 +256,31 @@ test('Scenario 6: ESP32 OLED Flappy Bird renders graphics primitives (fillRect, 
   assert.ok(sim.serialLines.some((l) => l.includes('Game Started!')), 'Push button should start Flappy Bird');
   assert.equal(sim.actuatorVisuals['buz1'].active, true, 'Flapping should sound buzzer');
 });
+
+test('Timed tone(pin, freq, duration) automatically turns buzzer off after duration expires', () => {
+  const sim = new SimulationController();
+  sim.loadCircuit({
+    components: [
+      { id: 'uno1', type: 'arduino_uno', x: 100, y: 100 },
+      { id: 'buz1', type: 'buzzer', x: 380, y: 100 },
+    ],
+    wires: [
+      { id: 'w1', from: { compId: 'buz1', pinId: 'POS' }, to: { compId: 'uno1', pinId: 'D8' }, color: '#f97316' },
+      { id: 'w2', from: { compId: 'buz1', pinId: 'NEG' }, to: { compId: 'uno1', pinId: 'GND0' }, color: '#1e293b' },
+    ],
+    code: `void setup() {
+  pinMode(8, OUTPUT);
+  tone(8, 1480, 100);
+}
+void loop() {
+  delay(500);
+}`,
+  });
+  assert.equal(sim.start().ok, true);
+  // Start() runs 50ms -> tone(8, 1480, 100) is active with 50ms remaining
+  assert.equal(sim.actuatorVisuals['buz1'].active, true);
+  assert.equal(sim.actuatorVisuals['buz1'].freq, 1480);
+  // Advance 120ms -> 100ms tone duration expires cleanly
+  sim.step(120);
+  assert.equal(sim.actuatorVisuals['buz1'].active, false);
+});

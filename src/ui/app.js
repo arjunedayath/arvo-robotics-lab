@@ -13,10 +13,12 @@ import { SimulationController } from '../engine/simulationController.js';
 import { CHALLENGES, LEARN_LESSONS, SCENARIOS } from '../engine/scenarios.js';
 import { renderCircuitCanvas, renderLiveChartSvg, renderRoverArenaSvg } from './canvasRenderer.js';
 import { renderComponentSvg } from './svgArt.js';
+import { SoundEngine } from './soundEngine.js';
 
 const STORAGE_KEY = 'arvo_saved_builds_v1';
 
 const sim = new SimulationController();
+const sound = new SoundEngine();
 
 const uiState = {
   activePage: 'simulator',
@@ -209,6 +211,7 @@ function fitCanvasToViewport() {
 }
 
 function loadScenario(scenarioObj, challengeObj = null) {
+  sound.reset();
   uiState.activeScenarioId = scenarioObj.id;
   uiState.activeChallenge = challengeObj;
   uiState.selectedCompId = null;
@@ -1032,31 +1035,44 @@ function bindEvents() {
 
   // Simulation controls
   el.btnStart.addEventListener('click', () => {
+    sound.unlock();
     sim.code = el.codeEditor.value;
     const res = sim.start();
     if (!res.ok) {
       renderDiagnostics();
     }
+    sound.sync(sim);
     renderAll();
   });
 
   el.btnStop.addEventListener('click', () => {
     sim.stop();
+    sound.reset();
     renderAll();
   });
 
   el.btnReset.addEventListener('click', () => {
     sim.reset();
+    sound.reset();
     syncWorldControlsFromPhysics();
     renderAll();
   });
 
   document.getElementById('btn-apply-code').addEventListener('click', () => {
+    sound.unlock();
     sim.code = el.codeEditor.value;
     const res = sim.start();
     if (!res.ok) renderDiagnostics();
+    sound.sync(sim);
     renderAll();
     if (window.innerWidth <= 1080) setMobileTab('canvas');
+  });
+
+  document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
+    sound.unlock();
+    sound.setMuted(!sound.muted);
+    e.currentTarget.textContent = sound.muted ? '🔇' : '🔊';
+    e.currentTarget.title = sound.muted ? 'Sound Muted (Click to Unmute)' : 'Sound On (Click to Mute)';
   });
 
   document.getElementById('btn-zoom-in').addEventListener('click', () => {
@@ -1211,6 +1227,7 @@ function loop(ts) {
   lastTs = ts;
   if (sim.running) {
     sim.step(dt);
+    sound.sync(sim);
     if (!dragState && ts - lastRenderTs >= 65) {
       lastRenderTs = ts;
       renderCanvas();

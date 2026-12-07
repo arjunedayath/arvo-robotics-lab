@@ -27,6 +27,7 @@ export class SimulationController {
     this.pinPwm = {}; // pinId -> 0..255
     this.servoTargets = {}; // pinId -> angle 0..180
     this.buzzerTones = {}; // pinId -> freq Hz
+    this.buzzerTimers = {}; // pinId -> remaining ms (optional duration)
 
     // Serial buffer
     this.serialLines = [];
@@ -74,6 +75,7 @@ export class SimulationController {
     this.pinPwm = {};
     this.servoTargets = {};
     this.buzzerTones = {};
+    this.buzzerTimers = {};
     this.serialLines = [];
     this.serialCurrentLine = '';
     this.serialRxQueue = [];
@@ -262,13 +264,19 @@ export class SimulationController {
         const id = normalizePin(pin, mcuType());
         this.servoTargets[id] = angle;
       },
-      tone: (pin, freq) => {
+      tone: (pin, freq, durMs) => {
         const id = normalizePin(pin, mcuType());
         this.buzzerTones[id] = Number(freq) || 1000;
+        if (durMs !== undefined && Number(durMs) > 0) {
+          this.buzzerTimers[id] = Number(durMs);
+        } else {
+          delete this.buzzerTimers[id];
+        }
       },
       noTone: (pin) => {
         const id = normalizePin(pin, mcuType());
         this.buzzerTones[id] = 0;
+        delete this.buzzerTimers[id];
       },
       serialPrint: (text, newline) => {
         this.serialCurrentLine += text;
@@ -426,6 +434,17 @@ export class SimulationController {
       this.compileError = `Runtime Error: ${this.vm.error}`;
       this.running = false;
       return;
+    }
+
+    // Expire timed tone(pin, freq, duration) outputs accurately in virtual time
+    for (const [pinId, rem] of Object.entries(this.buzzerTimers)) {
+      const nextRem = rem - dtMs;
+      if (nextRem <= 0) {
+        this.buzzerTones[pinId] = 0;
+        delete this.buzzerTimers[pinId];
+      } else {
+        this.buzzerTimers[pinId] = nextRem;
+      }
     }
 
     const actuatorOutputs = this._evaluateActuators(dtMs / 1000);

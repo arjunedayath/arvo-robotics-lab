@@ -555,6 +555,7 @@ void loop() {
       pipeX[i] = 128;
       gapY[i] = random(18, 44);
       score++;
+      tone(BUZ_PIN, 1480, 70);
       Serial.print("Score: ");
       Serial.println(score);
     }
@@ -566,11 +567,15 @@ void loop() {
     if (pipeX[i] < 32 && pipeX[i] + 10 > 22) {
       if (birdY - 4 < topH || birdY + 4 > botY) {
         gameOver = true;
+        tone(BUZ_PIN, 260, 200);
       }
     }
   }
 
-  if (birdY < 4 || birdY > 59) gameOver = true;
+  if (birdY < 4 || birdY > 59) {
+    gameOver = true;
+    tone(BUZ_PIN, 260, 200);
+  }
 
   // Bird sprite (circle + eye pixel + wing)
   display.fillCircle(26, (int)birdY, 4, SSD1306_WHITE);
