@@ -138,16 +138,15 @@ function formatSimTime(ms) {
 function fitCanvasToViewport() {
   const rect = el.canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
-  // Compute bounding box of placed components
-  let minX = 60, minY = 20, maxX = 650, maxY = 400;
+  // Compute bounding box including breadboard (65..650) and all placed components
+  let minX = 56, minY = 20, maxX = 656, maxY = 390;
   if (sim.components.length > 0) {
-    minX = Infinity; minY = Infinity; maxX = -Infinity; maxY = -Infinity;
     for (const c of sim.components) {
       const def = COMPONENT_DEFS[c.type];
       const w = def?.width || 80;
       const h = def?.height || 80;
       minX = Math.min(minX, c.x - 20);
-      minY = Math.min(minY, c.y - 20);
+      minY = Math.min(minY, c.y - 22);
       maxX = Math.max(maxX, c.x + w + 25);
       maxY = Math.max(maxY, c.y + h + 30);
     }

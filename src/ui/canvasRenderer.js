@@ -147,22 +147,112 @@ export function buildWirePath(p1, p2, idx = 0, c1 = null, c2 = null, components 
   return d;
 }
 
+/**
+ * Render a realistic 400-point solderless breadboard (30 columns a-e / f-j,
+ * 5x5 grouped +/- power rails with red/blue lines and +/- polarity marks at both ends).
+ * Uses merged SVG <path> geometry for all 400 square sockets for fast mobile rendering.
+ */
+function renderRealBreadboardSvg() {
+  const termRowsTop = ['a', 'b', 'c', 'd', 'e'];
+  const termRowsBot = ['f', 'g', 'h', 'i', 'j'];
+  const colStart = 53;
+  const colStep = 16.2;
+
+  let socketPath = '';
+  let colLabels = '';
+
+  // 30 terminal columns (1..30) x (a..e and f..j)
+  for (let c = 0; c < 30; c++) {
+    const cx = colStart + c * colStep;
+    const xStr = (cx - 1.8).toFixed(1);
+    colLabels += `<text x="${cx.toFixed(1)}" y="54" text-anchor="middle" fill="#475569" font-size="5.6" font-weight="700" font-family="monospace">${c + 1}</text>`;
+    colLabels += `<text x="${cx.toFixed(1)}" y="198" text-anchor="middle" fill="#475569" font-size="5.6" font-weight="700" font-family="monospace">${c + 1}</text>`;
+    for (let r = 0; r < 5; r++) {
+      const yTop = (61 + r * 10.6 - 1.8).toFixed(1);
+      const yBot = (139 + r * 10.6 - 1.8).toFixed(1);
+      socketPath += `M${xStr} ${yTop}h3.6v3.6h-3.6Z`;
+      socketPath += `M${xStr} ${yBot}h3.6v3.6h-3.6Z`;
+    }
+  }
+
+  // Row letters (a..e and f..j) on both left & right edges
+  let rowLabels = '';
+  for (let r = 0; r < 5; r++) {
+    const yt = (61 + r * 10.6 + 2).toFixed(1);
+    const yb = (139 + r * 10.6 + 2).toFixed(1);
+    rowLabels += `<text x="37" y="${yt}" text-anchor="middle" fill="#475569" font-size="6.4" font-weight="700" font-family="monospace">${termRowsTop[r]}</text>`;
+    rowLabels += `<text x="541" y="${yt}" text-anchor="middle" fill="#475569" font-size="6.4" font-weight="700" font-family="monospace">${termRowsTop[r]}</text>`;
+    rowLabels += `<text x="37" y="${yb}" text-anchor="middle" fill="#475569" font-size="6.4" font-weight="700" font-family="monospace">${termRowsBot[r]}</text>`;
+    rowLabels += `<text x="541" y="${yb}" text-anchor="middle" fill="#475569" font-size="6.4" font-weight="700" font-family="monospace">${termRowsBot[r]}</text>`;
+  }
+
+  // Top & Bottom +/- power rails: 5 clusters of 5 holes (matching real breadboard)
+  let railPath = '';
+  for (let g = 0; g < 5; g++) {
+    const gx = 72 + g * 92;
+    for (let k = 0; k < 5; k++) {
+      const rx = (gx + k * 16 - 1.8).toFixed(1);
+      // Top + and - rows
+      railPath += `M${rx} 14.5h3.6v3.6h-3.6Z`;
+      railPath += `M${rx} 26.5h3.6v3.6h-3.6Z`;
+      // Bottom + and - rows
+      railPath += `M${rx} 216.5h3.6v3.6h-3.6Z`;
+      railPath += `M${rx} 228.5h3.6v3.6h-3.6Z`;
+    }
+  }
+
+  return `
+    <g class="breadboard-backdrop" transform="translate(65, 118)">
+      <!-- Interlocking breadboard edge tabs (top, bottom, right) -->
+      <rect x="44" y="-5" width="16" height="6" rx="2" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+      <rect x="282" y="-5" width="16" height="6" rx="2" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+      <rect x="520" y="-5" width="16" height="6" rx="2" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+      <rect x="579" y="54" width="6" height="16" rx="2" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+      <rect x="579" y="178" width="6" height="16" rx="2" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>
+
+      <!-- Main ABS breadboard body -->
+      <rect x="0" y="0" width="580" height="248" rx="8" fill="#fbfbfa" stroke="#cbd5e1" stroke-width="1.8"/>
+
+      <!-- Rail section dividers (grooves like physical modular breadboard) -->
+      <line x1="6" y1="43" x2="574" y2="43" stroke="#e2e8f0" stroke-width="1.6"/>
+      <line x1="6" y1="205" x2="574" y2="205" stroke="#e2e8f0" stroke-width="1.6"/>
+
+      <!-- Top Power Rail (+ red line & - blue line with +/- symbols at both ends) -->
+      <line x1="58" y1="8.5" x2="522" y2="8.5" stroke="#ef4444" stroke-width="1.7" stroke-linecap="round"/>
+      <line x1="58" y1="36.5" x2="522" y2="36.5" stroke="#3b82f6" stroke-width="1.7" stroke-linecap="round"/>
+      <text x="41" y="12.5" text-anchor="middle" fill="#ef4444" font-size="11" font-weight="800" font-family="monospace">+</text>
+      <text x="539" y="12.5" text-anchor="middle" fill="#ef4444" font-size="11" font-weight="800" font-family="monospace">+</text>
+      <text x="41" y="39.5" text-anchor="middle" fill="#3b82f6" font-size="12" font-weight="800" font-family="monospace">-</text>
+      <text x="539" y="39.5" text-anchor="middle" fill="#3b82f6" font-size="12" font-weight="800" font-family="monospace">-</text>
+
+      <!-- Bottom Power Rail (+ red line & - blue line with +/- symbols at both ends) -->
+      <line x1="58" y1="211.5" x2="522" y2="211.5" stroke="#ef4444" stroke-width="1.7" stroke-linecap="round"/>
+      <line x1="58" y1="239.5" x2="522" y2="239.5" stroke="#3b82f6" stroke-width="1.7" stroke-linecap="round"/>
+      <text x="41" y="215.5" text-anchor="middle" fill="#ef4444" font-size="11" font-weight="800" font-family="monospace">+</text>
+      <text x="539" y="215.5" text-anchor="middle" fill="#ef4444" font-size="11" font-weight="800" font-family="monospace">+</text>
+      <text x="41" y="242.5" text-anchor="middle" fill="#3b82f6" font-size="12" font-weight="800" font-family="monospace">-</text>
+      <text x="539" y="242.5" text-anchor="middle" fill="#3b82f6" font-size="12" font-weight="800" font-family="monospace">-</text>
+
+      <!-- Center Recessed DIP Ravine / Trough -->
+      <rect x="22" y="117" width="536" height="14" rx="2.5" fill="#eceff3" stroke="#d5dce5" stroke-width="1"/>
+      <line x1="24" y1="119" x2="556" y2="119" stroke="#cbd5e1" stroke-width="1"/>
+
+      <!-- Column Numbers (1..30) & Row Letters (a..e / f..j) -->
+      ${colLabels}
+      ${rowLabels}
+
+      <!-- 400 Square Tie-Point Sockets -->
+      <path d="${socketPath}" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.45"/>
+      <path d="${railPath}" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.45"/>
+    </g>`;
+}
+
 export function renderCircuitCanvas(container, sim, uiState) {
   const { components, wires, componentStates, actuatorVisuals, lcd, oled, physics, running } = sim;
   const { zoom, panX, panY, selectedCompId, selectedWireId, wireStartPin, toolMode } = uiState;
 
-  // Layer 1: Breadboard backdrop
-  const breadboardHtml = `
-    <g class="breadboard-backdrop" transform="translate(65, 118)" opacity="0.94">
-      <rect x="0" y="0" width="580" height="248" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-      <line x1="20" y1="16" x2="560" y2="16" stroke="#ef4444" stroke-width="1.5" opacity="0.65"/>
-      <line x1="20" y1="26" x2="560" y2="26" stroke="#3b82f6" stroke-width="1.5" opacity="0.65"/>
-      <line x1="20" y1="222" x2="560" y2="222" stroke="#ef4444" stroke-width="1.5" opacity="0.65"/>
-      <line x1="20" y1="232" x2="560" y2="232" stroke="#3b82f6" stroke-width="1.5" opacity="0.65"/>
-      <rect x="16" y="117" width="548" height="14" rx="2" fill="#f1f5f9" stroke="#e2e8f0"/>
-      <rect x="20" y="36" width="540" height="72" fill="url(#bbDots)" opacity="0.55"/>
-      <rect x="20" y="140" width="540" height="72" fill="url(#bbDots)" opacity="0.55"/>
-    </g>`;
+  // Layer 1: Realistic Breadboard backdrop
+  const breadboardHtml = renderRealBreadboardSvg();
 
   // Layer 2: Components (PCBs & Modules)
   const compsHtml = components
@@ -258,11 +348,6 @@ export function renderCircuitCanvas(container, sim, uiState) {
   container.innerHTML = `
     <div class="canvas-stage" style="transform: translate(${panX}px, ${panY}px) scale(${zoom}); transform-origin: 0 0;">
       <svg class="canvas-bg-layer" width="900" height="540" viewBox="0 0 900 540">
-        <defs>
-          <pattern id="bbDots" width="14" height="14" patternUnits="userSpaceOnUse">
-            <circle cx="7" cy="7" r="1.5" fill="#94a3b8"/>
-          </pattern>
-        </defs>
         ${breadboardHtml}
       </svg>
       <div class="canvas-comps-layer">${compsHtml}</div>
